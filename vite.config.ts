@@ -1,0 +1,32 @@
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+import { VitePWA } from 'vite-plugin-pwa'
+import { viteSingleFile } from 'vite-plugin-singlefile'
+
+// `npm run build:single` gera um único lume.html que abre direto do computador (sem servidor)
+export default defineConfig(({ mode }) => ({
+  base: './',
+  build: mode === 'single' ? { outDir: 'dist-single' } : undefined,
+  plugins: mode === 'single' ? [react(), viteSingleFile()] : [
+    react(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      includeAssets: ['icon.svg'],
+      manifest: {
+        name: 'Lume — planejamento de estudos',
+        short_name: 'Lume',
+        description: 'Planejamento de estudos para concursos com planos que compartilham o progresso.',
+        lang: 'pt-BR',
+        theme_color: '#1f2a5c',
+        background_color: '#f7f5f0',
+        display: 'standalone',
+        start_url: './',
+        icons: [
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml' }
+        ]
+      }
+    })
+  ]
+}))

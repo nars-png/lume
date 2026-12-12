@@ -1,0 +1,300 @@
+import { useMemo, useState } from 'react'
+import { useScope } from '../hooks'
+import { useStore, live } from '../store'
+import { useUI } from '../uiStore'
+import { Icon } from '../components/Icon'
+import { Bar, Modal, PctTag, SubjectChip, Empty } from '../components/ui'
+import { ImportEdital } from '../components/ImportEdital'
+import { LinkTopic } from '../components/LinkTopic'
+import { editalProgress, scopedLogs, totals, planSubjectOf } from '../lib/stats'
+import { subjectTree, plansWithTopic } from '../lib/tree'
+import { bestMatches } from '../lib/match'
+import { fmtDate, fmtMin } from '../lib/date'
+import type { Data, ID, Plan, StudyLog } from '../types'
+import type { Scope } from '../lib/stats'
+
+export default function Edital() {
+  const { data, scope } = useScope()
+  const setUI = useStore((s) => s.setUI)
+  const plans = live(data.plans).filter((p) => !p.archived)
+  if (!scope.plan) {
+    return (
+      <div className="card">
+        <Empty title="Escolha um plano">
+          <p>O edital verticalizado é de cada concurso. Escolha qual abrir:</p>
+          <div className="row wrap" style={{ justifyContent: 'center' }}>
+            {plans.map((p) => (
+              <button key={p.id} className="btn" onClick={() => setUI({ activePlanId: p.id })}>
+                <span className="dot" style={{ background: p.color }} /> {p.name}
+              </button>
+            ))}
+            {!plans.length && <a href="#planos">Criar um plano</a>}
+          </div>
+        </Empty>
+      </div>
+    )
+  }
+  return <PlanEdital data={data} scope={scope} plan={scope.plan} />
+}
+
+type Filter = 'todos' | 'pendentes' | 'concluidos'
+
+function PlanEdital({ data, scope, plan }: { data: Data; scope: Scope; plan: Plan }) {
+  const st = useStore()
+  const openStudy = useUI((s) => s.openStudy)
+  const [editing, setEditing] = useState(false)
+  const [importing, setImporting] = useState(false)
+  const [addSubj, setAddSubj] = useState(false)
+  const [linking, setLinking] = useState<ID | null>(null)
+  const [open, setOpen] = useState<Record<ID, boolean>>({})
+  const [filter, setFilter] = useState<Filter>('todos')
+  const [adding, setAdding] = useState<{ subjectId: ID; parentId: ID | null } | null>(null)
+
+  const logs = useMemo(() => scopedLogs(data, scope), [data, scope])
+  const byTopic = useMemo(() => {
+    const m = new Map<ID, StudyLog[]>()
+    logs.forEach((l) => l.topicId && (m.get(l.topicId) ?? m.set(l.topicId, []).get(l.topicId)!).push(l))
+    return m
+  }, [logs])
+  const prog = editalProgress(data, scope)
+  const allOpen = plan.subjects.every((s) => open[s.subjectId])
+
+  return (
+    <div className="stack">
+      <div className="card">
+        <div className="row wrap between">
+          <div>
+            <div className="label">Progresso no edital · {plan.name}</div>
+            <div className="mt" style={{ marginTop: 6 }}>
+              <b>{prog.done}</b> de <b>{prog.total}</b> tópicos concluídos em {plan.subjects.length} disciplinas
+            </div>
+          </div>
+          <b style={{ fontSize: '1.6rem' }}>{prog.pct}%</b>
+        </div>
+        <div className="mt"><Bar pct={prog.pct} kind="ok" /></div>
+      </div>
+
+      <div className="row wrap between">
+        <div className="tabs">
+          {(['todos', 'pendentes', 'concluidos'] as Filter[]).map((f) => (
+            <button key={f} className={filter === f ? 'on' : ''} onClick={() => setFilter(f)}>
+              {f === 'todos' ? 'Todos' : f === 'pendentes' ? 'Pendentes' : 'Concluídos'}
+            </button>
+          ))}
+        </div>
+        <div className="row wrap">
+          <button className="btn sm ghost" onClick={() => setOpen(Object.fromEntries(plan.subjects.map((s) => [s.subjectId, !allOpen])))}>
+            {allOpen ? 'Recolher todas' : 'Expandir todas'}
+          </button>
+          <a className="btn sm" href={`https://www.google.com/search?q=${encodeURIComponent(`edital ${plan.name} ${plan.role} conteúdo programático pdf`)}`} target="_blank" rel="noreferrer">
+            <Icon name="search" size={14} /> Buscar edital
+          </a>
+          <button className="btn sm" onClick={() => setImporting(true)}><Icon name="import" size={14} /> Importar texto</button>
+          <button className={'btn sm' + (editing ? ' primary' : '')} onClick={() => setEditing(!editing)}><Icon name="edit" size={14} /> {editing ? 'Concluir edição' : 'Editar edital'}</button>
+        </div>
+      </div>
+
+      {!plan.subjects.length && (
+        <div className="card">
+          <Empty title="Edital vazio">
+            <p>Importe o conteúdo programático colando o texto do edital, ou adicione as disciplinas e tópicos à mão.</p>
+            <div className="row" style={{ justifyContent: 'center' }}>
+              <button className="btn primary" onClick={() => setImporting(true)}><Icon name="import" /> Importar texto do edital</button>
+              <button className="btn" onClick={() => setAddSubj(true)}><Icon name="plus" /> Adicionar disciplina</button>
+            </div>
+          </Empty>
+        </div>
+      )}
+
+      {plan.subjects.map((ps) => {
+        const s = data.subjects[ps.subjectId]
+        if (!s || s.deleted) return null
+        const rows = subjectTree(data, scope, ps.subjectId)
+        const subjLogs = logs.filter((l) => planSubjectOf(data, scope, l) === ps.subjectId)
+        const tt = totals(subjLogs)
+        const pr = editalProgress(data, scope, ps.subjectId)
+        const isOpen = open[ps.subjectId] ?? false
+        const collapsed = new Set<ID>()
+        return (
+          <div key={ps.subjectId} className="subj">
+            <div className="subj-h" onClick={() => setOpen({ ...open, [ps.subjectId]: !isOpen })}>
+              <SubjectChip name={s.name} color={s.color} />
+              <b className="grow">{s.name}</b>
+              {tt.qTotal > 0 && <span className="small muted hide-m">{tt.qRight} / {tt.qTotal} questões</span>}
+              <PctTag pct={tt.pct} />
+              <div className="hide-m" style={{ width: 110 }}><Bar pct={pr.pct} color={s.color} /></div>
+              <b style={{ width: 42, textAlign: 'right' }}>{pr.pct}%</b>
+              {editing && (
+                <button className="btn icon ghost" title="Remover disciplina do plano" onClick={(e) => {
+                  e.stopPropagation()
+                  if (confirm(`Remover ${s.name} deste plano? Os tópicos e o histórico continuam no catálogo.`)) st.savePlan({ ...plan, subjects: plan.subjects.filter((x) => x.subjectId !== ps.subjectId) })
+                }}><Icon name="trash" size={16} /></button>
+              )}
+              <Icon name={isOpen ? 'up' : 'down'} />
+            </div>
+            {isOpen && (
+              <>
+                <div className="trow head">
+                  <span />
+                  <span>Tópico</span>
+                  <span className="num">Questões</span>
+                  <span className="num hide-m">Último</span>
+                  <span className="num hide-m">Tempo</span>
+                  <span />
+                </div>
+                {rows.map((r) => {
+                  const t = r.topic
+                  if (t.parentId && collapsed.has(t.parentId)) {
+                    collapsed.add(t.id)
+                    return null
+                  }
+                                    // agrega estudos do tópico e dos subtópicos
+                  const childRows = rows.filter((x) => x.num.startsWith(r.num + '.'))
+                  const childIds = childRows.filter((x) => !x.hasChildren).map((x) => x.topic.id)
+                  const isDone = r.hasChildren ? childIds.every((id) => data.topics[id]?.done) : !!t.done
+                  const ids = [t.id, ...childRows.map((x) => x.topic.id)]
+                  const tl = ids.flatMap((id) => byTopic.get(id) ?? [])
+                  const tot = totals(tl)
+                  const last = tl.reduce<string | null>((a, l) => (!a || l.date > a ? l.date : a), null)
+                  const shared = plansWithTopic(data, t.id)
+                  if (filter === 'pendentes' && isDone) return null
+                  if (filter === 'concluidos' && !isDone && !childIds.some((id) => data.topics[id]?.done)) return null
+                  return (
+                    <div key={t.id} className={'trow' + (isDone ? ' done' : '')}>
+                      <input type="checkbox" checked={isDone} onChange={() => (r.hasChildren ? childIds.forEach((id) => st.toggleTopicDone(id, !isDone)) : st.toggleTopicDone(t.id))} style={{ width: 17, height: 17, accentColor: 'var(--ok)' }} aria-label="Concluído" />
+                      <div className="tt" style={{ paddingLeft: r.depth * 18 }}>
+                        <span className="n">{r.num}</span>
+                        <span className="x" title={t.title}>{t.title}</span>
+                        {shared.length > 1 && (
+                          <span className="tag warn" title={`Também em: ${shared.filter((n) => n !== plan.name).join(', ')}`}><Icon name="link" size={11} /> {shared.length}</span>
+                        )}
+                      </div>
+                      <span className="num">{tot.qTotal ? <>{tot.qRight}/{tot.qTotal} <PctTag pct={tot.pct} /></> : <span className="muted">—</span>}</span>
+                      <span className="num hide-m muted">{last ? fmtDate(last) : '—'}</span>
+                      <span className="num hide-m">{tot.minutes ? fmtMin(tot.minutes) : <span className="muted">—</span>}</span>
+                      <div className="acts">
+                        {editing ? (
+                          <>
+                            <button className="btn icon ghost" title="Adicionar subtópico" onClick={() => { setAdding({ subjectId: ps.subjectId, parentId: t.id }); }}><Icon name="plus" size={15} /></button>
+                            <button className="btn icon ghost" title="Renomear" onClick={() => { const v = prompt('Nome do tópico', t.title); if (v?.trim()) st.set('topics', { ...t, title: v.trim() }) }}><Icon name="edit" size={15} /></button>
+                            <button className="btn icon ghost" title="Remover deste plano" onClick={() => st.removeTopicFromPlan(plan.id, t.id)}><Icon name="x" size={15} /></button>
+                          </>
+                        ) : (
+                          <>
+                            <button className="btn icon ghost hide-m" title="Vincular a tópico equivalente de outro edital" onClick={() => setLinking(t.id)}><Icon name="link" size={15} /></button>
+                            <button className="btn icon ghost" title="Registrar estudo" onClick={() => openStudy({ subjectId: ps.subjectId, topicId: t.id })}><Icon name="play" size={15} /></button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+                {!rows.length && <div className="trow"><span /><span className="muted small">Nenhum tópico. {editing ? '' : 'Clique em "Editar edital" para adicionar.'}</span></div>}
+                {editing && (
+                  <div style={{ padding: '8px 16px', borderTop: '1px solid var(--line)' }}>
+                    <button className="btn sm ghost" onClick={() => setAdding({ subjectId: ps.subjectId, parentId: null })}><Icon name="plus" size={14} /> Adicionar tópico</button>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )
+      })}
+
+      {editing && plan.subjects.length > 0 && (
+        <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => setAddSubj(true)}><Icon name="plus" /> Adicionar disciplina</button>
+      )}
+
+      {importing && <ImportEdital plan={plan} onClose={() => setImporting(false)} />}
+      {addSubj && <AddSubject plan={plan} onClose={() => setAddSubj(false)} />}
+      {linking && <LinkTopic topicId={linking} onClose={() => setLinking(null)} />}
+      {adding && <AddTopic plan={plan} subjectId={adding.subjectId} parentId={adding.parentId} onClose={() => setAdding(null)} onAdded={(sid) => setOpen({ ...open, [sid]: true })} />}
+    </div>
+  )
+}
+
+function AddSubject({ plan, onClose }: { plan: Plan; onClose: () => void }) {
+  const st = useStore()
+  const { data } = useScope()
+  const available = live(data.subjects).filter((s) => !plan.subjects.some((p) => p.subjectId === s.id))
+  const [mode, setMode] = useState<'new' | 'existing'>(available.length ? 'existing' : 'new')
+  const [name, setName] = useState('')
+  const [sel, setSel] = useState(available[0]?.id ?? '')
+  const [withTopics, setWithTopics] = useState(true)
+
+  function save() {
+    if (mode === 'new') {
+      const id = st.addSubject(name)
+      st.savePlan({ ...plan, subjects: [...plan.subjects, { subjectId: id, topicIds: [], weight: 0, knowledge: 3 }] })
+    } else if (sel) {
+      const topicIds = withTopics ? live(data.topics).filter((t) => t.subjectId === sel).map((t) => t.id) : []
+      st.savePlan({ ...plan, subjects: [...plan.subjects, { subjectId: sel, topicIds, weight: 0, knowledge: 3 }] })
+    }
+    onClose()
+  }
+  return (
+    <Modal title="Adicionar disciplina" onClose={onClose} footer={<button className="btn primary" disabled={mode === 'new' ? !name.trim() : !sel} onClick={save}>Adicionar</button>}>
+      {available.length > 0 && (
+        <div className="tabs">
+          <button className={mode === 'existing' ? 'on' : ''} onClick={() => setMode('existing')}>Do catálogo</button>
+          <button className={mode === 'new' ? 'on' : ''} onClick={() => setMode('new')}>Nova</button>
+        </div>
+      )}
+      {mode === 'existing' ? (
+        <>
+          <select className="in" value={sel} onChange={(e) => setSel(e.target.value)}>
+            {available.map((s) => <option key={s.id} value={s.id}>{s.name} ({live(data.topics).filter((t) => t.subjectId === s.id).length} tópicos)</option>)}
+          </select>
+          <label className="check"><input type="checkbox" checked={withTopics} onChange={(e) => setWithTopics(e.target.checked)} /> Incluir todos os tópicos dessa disciplina (depois você remove os que não caem)</label>
+          <div className="small muted">Usar a disciplina do catálogo faz o estudo dela contar também neste plano.</div>
+        </>
+      ) : (
+        <input className="in" autoFocus placeholder="Nome da disciplina" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && name.trim() && save()} />
+      )}
+    </Modal>
+  )
+}
+
+function AddTopic({ plan, subjectId, parentId, onClose, onAdded }: { plan: Plan; subjectId: ID; parentId: ID | null; onClose: () => void; onAdded: (sid: ID) => void }) {
+  const st = useStore()
+  const { data } = useScope()
+  const [title, setTitle] = useState('')
+  const inPlan = new Set(plan.subjects.flatMap((s) => s.topicIds))
+  const sugg = title.trim().length > 3 ? bestMatches(title, live(data.topics).filter((t) => !inPlan.has(t.id)), (t) => t.title, 0.5, 4) : []
+  const parent = parentId ? data.topics[parentId] : null
+
+  function create() {
+    const sid = parent?.subjectId ?? subjectId
+    const id = st.addTopic(sid, parentId, title)
+    st.addTopicToPlan(plan.id, subjectId, id)
+    onAdded(subjectId)
+    setTitle('')
+  }
+  function useExisting(id: ID) {
+    st.addTopicToPlan(plan.id, subjectId, id)
+    // inclui também os subtópicos do existente
+    live(data.topics).filter((t) => t.parentId === id).forEach((t) => st.addTopicToPlan(plan.id, subjectId, t.id))
+    onAdded(subjectId)
+    onClose()
+  }
+  return (
+    <Modal title={parent ? `Subtópico de “${parent.title.slice(0, 40)}”` : `Novo tópico em ${data.subjects[subjectId]?.name}`} onClose={onClose} footer={<><button className="btn ghost" onClick={onClose}>Fechar</button><button className="btn primary" disabled={!title.trim()} onClick={create}>Adicionar</button></>}>
+      <input className="in" autoFocus placeholder="Nome do tópico" value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && title.trim() && create()} />
+      {sugg.length > 0 && (
+        <div>
+          <div className="label">Já existe em outro plano? Use o mesmo tópico:</div>
+          {sugg.map((m) => (
+            <div key={m.item.id} className="list-item">
+              <div className="grow small">
+                <b>{m.item.title}</b>
+                <div className="xs muted">{data.subjects[m.item.subjectId]?.name} · {plansWithTopic(data, m.item.id).join(', ') || 'catálogo'}</div>
+              </div>
+              <button className="btn sm" onClick={() => useExisting(m.item.id)}><Icon name="link" size={14} /> Usar este</button>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="xs muted">Dica: Enter adiciona e mantém a janela aberta para o próximo tópico.</div>
+    </Modal>
+  )
+}

@@ -1,0 +1,157 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { useStore, live } from './store'
+import { useUI, type Page } from './uiStore'
+import { useData } from './hooks'
+import { Icon, Logo } from './components/Icon'
+import { StudyForm } from './components/StudyForm'
+import { Timer } from './components/Timer'
+import { useSyncStatus } from './lib/sync'
+import Home from './pages/Home'
+import Plans from './pages/Plans'
+import Edital from './pages/Edital'
+import Catalog from './pages/Catalog'
+import CyclePage from './pages/Cycle'
+import CalendarPage from './pages/Calendar'
+import Reviews from './pages/Reviews'
+import History from './pages/History'
+import Stats from './pages/Stats'
+import SettingsPage from './pages/Settings'
+
+const NAV: { p: Page; l: string; i: string; sub: string }[] = [
+  { p: 'inicio', l: 'Início', i: 'home', sub: 'O que vamos estudar hoje?' },
+  { p: 'planos', l: 'Planos', i: 'folder', sub: 'Seus concursos. O estudo de um tópico vale para todos os planos que o têm.' },
+  { p: 'edital', l: 'Edital', i: 'list', sub: 'Edital verticalizado: tópicos, progresso e desempenho' },
+  { p: 'ciclo', l: 'Ciclo de estudos', i: 'cycle', sub: 'Disciplinas em rodízio, sem depender do dia da semana' },
+  { p: 'calendario', l: 'Calendário', i: 'calendar', sub: 'Estudos, revisões, provas e lembretes por dia' },
+  { p: 'revisoes', l: 'Revisões', i: 'review', sub: 'Revisões espaçadas agendadas automaticamente' },
+  { p: 'historico', l: 'Histórico', i: 'history', sub: 'Todos os seus registros de estudo' },
+  { p: 'estatisticas', l: 'Estatísticas', i: 'chart', sub: 'Sua evolução nos estudos' },
+  { p: 'catalogo', l: 'Disciplinas e tópicos', i: 'layers', sub: 'Catálogo compartilhado entre os planos e vínculos entre editais' },
+  { p: 'ajustes', l: 'Ajustes', i: 'settings', sub: 'Conta, sincronização, backup e preferências' },
+]
+const MOBILE_MAIN: Page[] = ['inicio', 'edital', 'revisoes', 'estatisticas']
+
+function PageView({ page }: { page: Page }) {
+  switch (page) {
+    case 'planos': return <Plans />
+    case 'edital': return <Edital />
+    case 'catalogo': return <Catalog />
+    case 'ciclo': return <CyclePage />
+    case 'calendario': return <CalendarPage />
+    case 'revisoes': return <Reviews />
+    case 'historico': return <History />
+    case 'estatisticas': return <Stats />
+    case 'ajustes': return <SettingsPage />
+    default: return <Home />
+  }
+}
+
+export default function App() {
+  const page = useUI((s) => s.page)
+  const go = useUI((s) => s.go)
+  const study = useUI((s) => s.study)
+  const openStudy = useUI((s) => s.openStudy)
+  const toast = useUI((s) => s.toast)
+  const theme = useStore((s) => s.theme)
+  const setUI = useStore((s) => s.setUI)
+  const activePlanId = useStore((s) => s.activePlanId)
+  const data = useData()
+  const sync = useSyncStatus()
+  const [more, setMore] = useState(false)
+  const plans = live(data.plans).filter((p) => !p.archived)
+  const nav = NAV.find((n) => n.p === page) ?? NAV[0]
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+  }, [theme])
+  useEffect(() => {
+    if (activePlanId !== 'all' && (!data.plans[activePlanId] || data.plans[activePlanId].deleted)) setUI({ activePlanId: 'all' })
+  }, [activePlanId, data.plans, setUI])
+
+  const navBtn = (n: (typeof NAV)[number]): ReactNode => (
+    <button key={n.p} className={page === n.p ? 'on' : ''} onClick={() => go(n.p)}>
+      <Icon name={n.i} /> {n.l}
+    </button>
+  )
+
+  return (
+    <div className="app">
+      <aside className="side">
+        <div className="brand">
+          <Logo />
+          <div>
+            Lume
+            <small>planejamento de estudos</small>
+          </div>
+        </div>
+        <nav className="nav">{NAV.slice(0, 8).map(navBtn)}</nav>
+        <div className="sep">Organização</div>
+        <nav className="nav">{NAV.slice(8).map(navBtn)}</nav>
+        <div className="grow" />
+        <div className="sync-pill" title={sync.detail}>
+          <span className="dot" style={{ background: sync.color }} /> {sync.label}
+        </div>
+      </aside>
+
+      <div className="main">
+        <header className="top">
+          <div className="title">
+            <h1>{nav.l}</h1>
+            <p>{nav.sub}</p>
+          </div>
+          <div className="plan-switch">
+            <select value={activePlanId} onChange={(e) => setUI({ activePlanId: e.target.value })} aria-label="Plano ativo">
+              <option value="all">Todos os planos</option>
+              {plans.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+          </div>
+          <button className="btn primary" onClick={() => openStudy()}>
+            <Icon name="plus" /> <span className="hide-m">Registrar estudo</span>
+          </button>
+          <button className="btn icon ghost" onClick={() => setUI({ theme: theme === 'dark' ? 'light' : 'dark' })} aria-label="Tema">
+            <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
+          </button>
+        </header>
+        <main className="content">
+          <PageView page={page} />
+        </main>
+      </div>
+
+      <nav className="mobile-nav">
+        {NAV.filter((n) => MOBILE_MAIN.includes(n.p)).map((n) => (
+          <button key={n.p} className={page === n.p ? 'on' : ''} onClick={() => { setMore(false); go(n.p) }}>
+            <Icon name={n.i} size={22} />
+            {n.l.split(' ')[0]}
+          </button>
+        ))}
+        <button className={more || !MOBILE_MAIN.includes(page) ? 'on' : ''} onClick={() => setMore(!more)}>
+          <Icon name="more" size={22} />
+          Mais
+        </button>
+      </nav>
+      {more && (
+        <>
+          <div style={{ position: 'fixed', inset: 0, zIndex: 45 }} onClick={() => setMore(false)} />
+          <div className="more-menu">
+            {NAV.filter((n) => !MOBILE_MAIN.includes(n.p)).map((n) => (
+              <button key={n.p} onClick={() => { setMore(false); go(n.p) }}>
+                <Icon name={n.i} size={22} />
+                {n.l}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+
+      <Timer />
+      {study && <StudyForm />}
+      {toast && (
+        <div style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: 100, background: 'var(--ink)', color: 'var(--bg)', padding: '10px 18px', borderRadius: 12, zIndex: 60, fontSize: '0.9rem', boxShadow: '0 8px 30px rgba(0,0,0,.25)' }}>
+          {toast}
+        </div>
+      )}
+    </div>
+  )
+}

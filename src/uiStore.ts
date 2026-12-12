@@ -1,0 +1,40 @@
+import { create } from 'zustand'
+import type { StudyLog } from './types'
+
+export type Page = 'inicio' | 'planos' | 'edital' | 'catalogo' | 'ciclo' | 'calendario' | 'revisoes' | 'historico' | 'estatisticas' | 'ajustes'
+
+export type StudyPrefill = Partial<StudyLog>
+
+interface UI {
+  page: Page
+  go(p: Page): void
+  study: StudyPrefill | null
+  openStudy(p?: StudyPrefill): void
+  closeStudy(): void
+  toast: string | null
+  notify(msg: string): void
+}
+
+const initial = (location.hash.replace('#', '') || 'inicio') as Page
+
+export const useUI = create<UI>((set) => ({
+  page: initial,
+  go(p) {
+    location.hash = p
+    window.scrollTo(0, 0)
+    set({ page: p })
+  },
+  study: null,
+  openStudy: (p) => set({ study: p ?? {} }),
+  closeStudy: () => set({ study: null }),
+  toast: null,
+  notify(msg) {
+    set({ toast: msg })
+    setTimeout(() => set((s) => (s.toast === msg ? { toast: null } : s)), 3200)
+  },
+}))
+
+window.addEventListener('hashchange', () => {
+  const p = location.hash.replace('#', '') as Page
+  if (p && p !== useUI.getState().page) useUI.setState({ page: p })
+})

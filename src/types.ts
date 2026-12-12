@@ -1,0 +1,114 @@
+export type ID = string
+
+export interface Base {
+  id: ID
+  updatedAt: number
+  deleted?: boolean
+}
+
+/** Disciplina do catálogo compartilhado entre todos os planos */
+export interface Subject extends Base {
+  name: string
+  color: string
+}
+
+/** Tópico do catálogo. O progresso (concluído) mora aqui, por isso vale para todos os planos. */
+export interface Topic extends Base {
+  subjectId: ID
+  parentId: ID | null
+  title: string
+  order: number
+  done?: boolean
+  doneAt?: string
+}
+
+export interface PlanSubject {
+  subjectId: ID
+  /** tópicos do catálogo que fazem parte deste edital (qualquer nível) */
+  topicIds: ID[]
+  /** peso na prova, 0 = não sei, 1..4 */
+  weight: number
+  /** quanto já domina, 1..5 */
+  knowledge: number
+}
+
+export interface Plan extends Base {
+  name: string
+  org: string
+  role: string
+  color: string
+  examDate?: string
+  createdAt: string
+  subjects: PlanSubject[]
+  archived?: boolean
+}
+
+export type StudyType = 'teoria' | 'questoes' | 'revisao' | 'leitura' | 'videoaula'
+
+export interface StudyLog extends Base {
+  date: string // YYYY-MM-DD
+  subjectId: ID
+  topicId: ID | null
+  minutes: number
+  type: StudyType
+  qRight: number
+  qTotal: number
+  pages: number
+  note: string
+  reviewId?: ID
+}
+
+export type ReviewStatus = 'pendente' | 'feita' | 'ignorada'
+
+export interface Review extends Base {
+  topicId: ID
+  subjectId: ID
+  dueDate: string
+  intervalDays: number
+  sourceDate: string
+  status: ReviewStatus
+  doneAt?: string
+}
+
+export interface CycleItem {
+  id: ID
+  subjectId: ID
+  minutes: number
+}
+
+export interface Cycle extends Base {
+  planId: ID
+  items: CycleItem[]
+  roundStart: string // YYYY-MM-DD (inclusive)
+  roundStartTs: number
+  rounds: number
+}
+
+export interface CalEvent extends Base {
+  date: string
+  title: string
+  kind: 'prova' | 'lembrete'
+  planId?: ID
+  done?: boolean
+}
+
+export interface Settings {
+  updatedAt: number
+  reviewIntervals: number[]
+  weeklyGoalMin: number
+  weeklyQuestionsGoal: number
+}
+
+export interface Data {
+  subjects: Record<ID, Subject>
+  topics: Record<ID, Topic>
+  plans: Record<ID, Plan>
+  logs: Record<ID, StudyLog>
+  reviews: Record<ID, Review>
+  cycles: Record<ID, Cycle>
+  events: Record<ID, CalEvent>
+  settings: Settings
+}
+
+export type Collection = Exclude<keyof Data, 'settings'>
+export const COLLECTIONS: Collection[] = ['subjects', 'topics', 'plans', 'logs', 'reviews', 'cycles', 'events']

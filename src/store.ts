@@ -1,0 +1,264 @@
+import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
+import type { CalEvent, Collection, Cycle, Data, ID, Plan, Review, StudyLog, Subject, Topic } from './types'
+import { COLLECTIONS } from './types'
+import { addDays, today } from './lib/date'
+
+export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36))
+const now = () => Date.now()
+
+export const PALETTE = ['#5b7cfa', '#f08c5a', '#3fb68b', '#c86bd6', '#e5b93a', '#4cb3d4', '#e0607e', '#8a7bd8', '#7cbf4a', '#d9784a', '#5aa9a0', '#b0846a']
+
+export const DEFAULT_INTERVALS = [1, 7, 14, 30, 60, 120]
+
+export function emptyData(): Data {
+  return {
+    subjects: {},
+    topics: {},
+    plans: {},
+    logs: {},
+    reviews: {},
+    cycles: {},
+    events: {},
+    settings: { updatedAt: 0, reviewIntervals: DEFAULT_INTERVALS, weeklyGoalMin: 0, weeklyQuestionsGoal: 0 },
+  }
+}
+
+export interface TimerState {
+  running: boolean
+  startedAt: number | null
+  accumulatedMs: number
+  subjectId: ID | null
+  topicId: ID | null
+}
+
+export interface UIState {
+  activePlanId: ID | 'all'
+  theme: 'light' | 'dark'
+  timer: TimerState
+}
+
+type Draft<T> = Omit<T, 'id' | 'updatedAt'> & { id?: ID }
+
+interface Actions {
+  set<C extends Collection>(col: C, item: Data[C][string]): void
+  remove(col: Collection, id: ID): void
+  replaceData(d: Data): void
+  setUI(p: Partial<UIState>): void
+  setTimer(p: Partial<TimerState>): void
+
+  addSubject(name: string, color?: string): ID
+  addTopic(subjectId: ID, parentId: ID | null, title: string): ID
+  toggleTopicDone(id: ID, done?: boolean): void
+  deleteTopic(id: ID): void
+  mergeTopics(keepId: ID, dropId: ID): void
+  savePlan(p: Draft<Plan>): ID
+  addTopicToPlan(planId: ID, subjectId: ID, topicId: ID): void
+  removeTopicFromPlan(planId: ID, topicId: ID): void
+  saveLog(l: Draft<StudyLog>, opts?: { markDone?: boolean }): ID
+  scheduleReviews(topicId: ID, subjectId: ID, fromDate: string): void
+  setReviewStatus(id: ID, status: Review['status']): void
+  rescheduleReview(id: ID, date: string): void
+  saveCycle(c: Draft<Cycle>): ID
+  saveEvent(e: Draft<CalEvent>): ID
+  loadDemo(): void
+}
+
+export type Store = Data & UIState & Actions
+
+export const useStore = create<Store>()(
+  persist(
+    (setState, get) => {
+      const put = <C extends Collection>(col: C, item: Data[C][string]) =>
+        setState((s) => ({ [col]: { ...s[col], [item.id]: { ...item, updatedAt: now() } } }) as Partial<Store>)
+
+      const closeOlder = (r: Review) =>
+        Object.values(get().reviews).forEach((o) => {
+          if (!o.deleted && o.id !== r.id && o.topicId === r.topicId && o.status === 'pendente' && o.dueDate < r.dueDate) put('reviews', { ...o, status: 'feita', doneAt: r.doneAt ?? today() })
+        })
+
+      return {
+        ...emptyData(),
+        activePlanId: 'all',
+        theme: 'light',
+        timer: { running: false, startedAt: null, accumulatedMs: 0, subjectId: null, topicId: null },
+
+        set: put,
+        remove(col, id) {
+          const it = get()[col][id]
+          if (it) put(col, { ...it, deleted: true } as never)
+        },
+        replaceData(d) {
+          setState({ ...d })
+        },
+        setUI(p) {
+          setState(p)
+        },
+        setTimer(p) {
+          setState((s) => ({ timer: { ...s.timer, ...p } }))
+        },
+
+        addSubject(name, color) {
+          const n = Object.values(get().subjects).filter((s) => !s.deleted).length
+          const s: Subject = { id: uid(), updatedAt: now(), name: name.trim(), color: color ?? PALETTE[n % PALETTE.length] }
+          put('subjects', s)
+          return s.id
+        },
+        addTopic(subjectId, parentId, title) {
+          const siblings = Object.values(get().topics).filter((t) => !t.deleted && t.subjectId === subjectId && t.parentId === parentId)
+          const t: Topic = { id: uid(), updatedAt: now(), subjectId, parentId, title: title.trim(), order: siblings.length }
+          put('topics', t)
+          return t.id
+        },
+        toggleTopicDone(id, done) {
+          const t = get().topics[id]
+          if (!t) return
+          const v = done ?? !t.done
+          put('topics', { ...t, done: v, doneAt: v ? t.doneAt ?? today() : undefined })
+        },
+        deleteTopic(id) {
+          const s = get()
+          const ids = [id, ...descendants(s.topics, id)]
+          ids.forEach((tid) => s.remove('topics', tid))
+          Object.values(s.plans).forEach((p) => {
+            if (p.subjects.some((ps) => ps.topicIds.some((t) => ids.includes(t))))
+              put('plans', { ...p, subjects: p.subjects.map((ps) => ({ ...ps, topicIds: ps.topicIds.filter((t) => !ids.includes(t)) })) })
+          })
+        },
+        mergeTopics(keepId, dropId) {
+          // Une dois tópicos equivalentes: tudo que estava no descartado passa para o mantido.
+          const s = get()
+          const keep = s.topics[keepId]
+          const drop = s.topics[dropId]
+          if (!keep || !drop || keepId === dropId) return
+          Object.values(s.logs).forEach((l) => l.topicId === dropId && put('logs', { ...l, topicId: keepId, subjectId: keep.subjectId }))
+          Object.values(s.reviews).forEach((r) => r.topicId === dropId && put('reviews', { ...r, topicId: keepId, subjectId: keep.subjectId }))
+          Object.values(s.topics).forEach((t) => t.parentId === dropId && put('topics', { ...t, parentId: keepId }))
+          Object.values(s.plans).forEach((p) => {
+            if (!p.subjects.some((ps) => ps.topicIds.includes(dropId))) return
+            put('plans', {
+              ...p,
+              subjects: p.subjects.map((ps) => ({
+                ...ps,
+                topicIds: Array.from(new Set(ps.topicIds.map((t) => (t === dropId ? keepId : t)))),
+              })),
+            })
+          })
+          if (drop.done && !keep.done) put('topics', { ...keep, done: true, doneAt: drop.doneAt })
+          get().remove('topics', dropId)
+        },
+        savePlan(p) {
+          const id = p.id ?? uid()
+          put('plans', { ...(p as Plan), id })
+          return id
+        },
+        addTopicToPlan(planId, subjectId, topicId) {
+          const p = get().plans[planId]
+          if (!p) return
+          let subjects = p.subjects
+          if (!subjects.some((ps) => ps.subjectId === subjectId)) subjects = [...subjects, { subjectId, topicIds: [], weight: 0, knowledge: 3 }]
+          subjects = subjects.map((ps) => (ps.subjectId === subjectId && !ps.topicIds.includes(topicId) ? { ...ps, topicIds: [...ps.topicIds, topicId] } : ps))
+          put('plans', { ...p, subjects })
+        },
+        removeTopicFromPlan(planId, topicId) {
+          const p = get().plans[planId]
+          if (!p) return
+          const ids = [topicId, ...descendants(get().topics, topicId)]
+          put('plans', { ...p, subjects: p.subjects.map((ps) => ({ ...ps, topicIds: ps.topicIds.filter((t) => !ids.includes(t)) })) })
+        },
+        saveLog(l, opts) {
+          const s = get()
+          const isNew = !l.id
+          const id = l.id ?? uid()
+          put('logs', { ...(l as StudyLog), id })
+          if (l.reviewId) {
+            const r = s.reviews[l.reviewId]
+            if (r && r.status !== 'feita') {
+              put('reviews', { ...r, status: 'feita', doneAt: l.date })
+              closeOlder(r)
+            }
+          }
+          if (isNew && l.topicId && l.type !== 'revisao') {
+            const hasPending = Object.values(get().reviews).some((r) => !r.deleted && r.topicId === l.topicId && r.status === 'pendente')
+            if (!hasPending) get().scheduleReviews(l.topicId, l.subjectId, l.date)
+          }
+          if (opts?.markDone && l.topicId) get().toggleTopicDone(l.topicId, true)
+          return id
+        },
+        scheduleReviews(topicId, subjectId, fromDate) {
+          for (const d of get().settings.reviewIntervals) {
+            put('reviews', { id: uid(), updatedAt: now(), topicId, subjectId, intervalDays: d, sourceDate: fromDate, dueDate: addDays(fromDate, d), status: 'pendente' })
+          }
+        },
+        setReviewStatus(id, status) {
+          const r = get().reviews[id]
+          if (!r) return
+          put('reviews', { ...r, status, doneAt: status === 'feita' ? today() : undefined })
+          if (status === 'feita') closeOlder(r)
+        },
+        rescheduleReview(id, date) {
+          const r = get().reviews[id]
+          if (r) put('reviews', { ...r, dueDate: date })
+        },
+        saveCycle(c) {
+          const id = c.id ?? uid()
+          put('cycles', { ...(c as Cycle), id })
+          return id
+        },
+        saveEvent(e) {
+          const id = e.id ?? uid()
+          put('events', { ...(e as CalEvent), id })
+          return id
+        },
+        loadDemo() {
+          import('./demo').then((m) => m.loadDemo())
+        },
+      }
+    },
+    {
+      name: 'lume-data-v1',
+      partialize: (s) => {
+        const out: Record<string, unknown> = { activePlanId: s.activePlanId, theme: s.theme, timer: s.timer, settings: s.settings }
+        COLLECTIONS.forEach((c) => (out[c] = s[c]))
+        return out as Partial<Store>
+      },
+    }
+  )
+)
+
+export function descendants(topics: Record<ID, Topic>, id: ID): ID[] {
+  const out: ID[] = []
+  const walk = (pid: ID) =>
+    Object.values(topics).forEach((t) => {
+      if (!t.deleted && t.parentId === pid) {
+        out.push(t.id)
+        walk(t.id)
+      }
+    })
+  walk(id)
+  return out
+}
+
+/** lista de itens ativos (não excluídos) */
+export function live<T extends { deleted?: boolean }>(rec: Record<string, T>): T[] {
+  return Object.values(rec).filter((x) => !x.deleted)
+}
+
+export function getData(): Data {
+  const s = useStore.getState()
+  return { subjects: s.subjects, topics: s.topics, plans: s.plans, logs: s.logs, reviews: s.reviews, cycles: s.cycles, events: s.events, settings: s.settings }
+}
+
+/** Mescla dois estados por entidade, vencendo a versão mais recente (usado na sincronização) */
+export function mergeData(a: Data, b: Data): Data {
+  const out = emptyData()
+  for (const c of COLLECTIONS) {
+    const merged: Record<string, { updatedAt: number }> = { ...(a[c] as Record<string, { updatedAt: number }>) }
+    for (const [id, item] of Object.entries(b[c] as Record<string, { updatedAt: number }>)) {
+      if (!merged[id] || (item.updatedAt ?? 0) > (merged[id].updatedAt ?? 0)) merged[id] = item
+    }
+    ;(out as unknown as Record<string, unknown>)[c] = merged
+  }
+  out.settings = (b.settings?.updatedAt ?? 0) > (a.settings?.updatedAt ?? 0) ? b.settings : a.settings
+  return out
+}

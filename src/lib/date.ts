@@ -1,0 +1,56 @@
+export const pad = (n: number) => String(n).padStart(2, '0')
+
+export function toISO(d: Date): string {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+export function today(): string {
+  return toISO(new Date())
+}
+export function parseISO(s: string): Date {
+  const [y, m, d] = s.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+export function addDays(s: string, n: number): string {
+  const d = parseISO(s)
+  d.setDate(d.getDate() + n)
+  return toISO(d)
+}
+export function diffDays(a: string, b: string): number {
+  return Math.round((parseISO(a).getTime() - parseISO(b).getTime()) / 86400000)
+}
+export function startOfWeek(s: string): string {
+  const d = parseISO(s)
+  const dow = (d.getDay() + 6) % 7 // segunda = 0
+  return addDays(s, -dow)
+}
+export const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
+export const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+
+export function fmtDate(s: string, withYear = false): string {
+  const d = parseISO(s)
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}${withYear ? '/' + d.getFullYear() : ''}`
+}
+export function weekday(s: string): string {
+  return WEEKDAYS[parseISO(s).getDay()]
+}
+export function fmtMin(min: number): string {
+  min = Math.round(min)
+  if (!min) return '0min'
+  const h = Math.floor(min / 60)
+  const m = min % 60
+  if (!h) return `${m}min`
+  return m ? `${h}h${pad(m)}` : `${h}h`
+}
+export function fmtClock(sec: number): string {
+  const h = Math.floor(sec / 3600)
+  const m = Math.floor((sec % 3600) / 60)
+  const s = Math.floor(sec % 60)
+  return `${pad(h)}:${pad(m)}:${pad(s)}`
+}
+export function relDays(s: string): string {
+  const d = diffDays(today(), s)
+  if (d === 0) return 'hoje'
+  if (d === 1) return 'ontem'
+  if (d === -1) return 'amanhã'
+  return d > 0 ? `há ${d} dias` : `em ${-d} dias`
+}

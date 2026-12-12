@@ -1,0 +1,55 @@
+# Lume — planejamento de estudos para concursos
+
+App web (PWA) para planejar e registrar estudos, feito do zero. Funciona no computador e no celular, offline, e sincroniza entre aparelhos quando conectado a um projeto gratuito do Supabase.
+
+## O diferencial: planos que compartilham o estudo
+
+- **Catálogo único.** Disciplinas e tópicos existem uma vez só (tela *Disciplinas e tópicos*).
+- **Planos apontam para o catálogo.** Cada plano (concurso) é a lista de tópicos do seu edital.
+- **O estudo é do tópico, não do plano.** Horas, questões, revisões e “tópico concluído” ficam no tópico. Qualquer plano que contenha o tópico (ou um tópico-pai dele) mostra esse estudo automaticamente. Não é preciso trocar de plano nem registrar de novo.
+- **Mapear editais diferentes.** Quando o mesmo assunto tem nomes diferentes em dois editais:
+  - ao **importar o edital**, o Lume sugere o tópico equivalente que você já tem (“🔗 Mesmo que: …”);
+  - ao **adicionar um tópico à mão**, ele mostra tópicos parecidos para reutilizar;
+  - o botão **🔗 Vincular** (no edital ou no catálogo) une dois tópicos: o histórico dos dois é somado;
+  - **Procurar tópicos repetidos** (no catálogo) lista pares parecidos para unir de uma vez;
+  - **Juntar disciplinas** (editar disciplina) une, por exemplo, “Português” e “Língua Portuguesa”.
+- O seletor no topo alterna entre **Todos os planos** e um plano específico; todas as telas respeitam esse filtro.
+
+## Funções
+
+Início (painel) · Planos · Edital verticalizado (importar texto do edital, buscar edital na web, inserir/editar tópicos e subtópicos) · Ciclo de estudos (montado por peso na prova e domínio) · Calendário (estudos, revisões, provas, lembretes) · Revisões espaçadas (1, 7, 14, 30, 60 e 120 dias, configurável) · Histórico · Estatísticas · Cronômetro · Metas semanais · Backup em JSON · Tema escuro.
+
+## Como usar sem instalar nada
+
+Abra `lume.html` no navegador (dois cliques). Os dados ficam salvos nesse navegador, nesse computador. Faça backups em *Ajustes → Baixar backup*.
+
+## Rodar e publicar
+
+```bash
+npm install
+npm run dev          # desenvolvimento em http://localhost:5173
+npm test             # testes do leitor de edital e das sugestões de vínculo
+npm run build        # gera dist/ (PWA) para publicar
+npm run build:single # gera dist-single/lume.html (arquivo único, abre sem servidor)
+```
+
+A pasta `dist/` pode ser publicada de graça no GitHub Pages, Netlify ou Cloudflare Pages. No celular, abra o endereço e use “Adicionar à tela inicial” para instalar como app.
+
+## Sincronização entre aparelhos (Supabase, plano gratuito)
+
+1. Crie uma conta em supabase.com e um projeto novo (plano Free).
+2. Em *SQL Editor*, rode o SQL que aparece em *Ajustes → Ver SQL da tabela* (cria a tabela `lume_state` com acesso restrito à dona dos dados).
+3. Em *Project Settings → API*, copie a **URL** e a **chave pública (anon/publishable)**.
+4. No Lume, *Ajustes → Conta e sincronização*: cole URL e chave, crie a conta com e-mail e senha e entre.
+5. Repita o passo 4 no celular (entrar com a mesma conta). Os dados são mesclados, nada é apagado.
+
+Como funciona: cada aparelho guarda tudo localmente e funciona offline. Com login, cada alteração é enviada alguns segundos depois; ao abrir o app ou voltar a ele, os dados da nuvem são mesclados com os locais, item por item, vencendo a alteração mais recente. A URL e a chave também podem ir no build por variáveis `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` (assim ninguém precisa colar nada).
+
+## Código
+
+- `src/types.ts` — modelo de dados (Subject, Topic, Plan, StudyLog, Review, Cycle, CalEvent)
+- `src/store.ts` — estado local (zustand + localStorage), regras de revisão, vínculo de tópicos e mescla para sincronização
+- `src/lib/stats.ts` — escopo de cada plano e cálculos
+- `src/lib/parseEdital.ts` — leitor do conteúdo programático; `src/lib/match.ts` — similaridade entre tópicos
+- `src/lib/sync.ts` — Supabase (login e sincronização)
+- `src/pages/*` — telas

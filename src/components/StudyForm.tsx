@@ -1,0 +1,160 @@
+import { useMemo, useState } from 'react'
+import { useUI } from '../uiStore'
+import { useStore, live } from '../store'
+import { useScope, useSubjectsInScope } from '../hooks'
+import { Modal } from './ui'
+import { TopicSelect } from './TopicSelect'
+import { Icon } from './Icon'
+import { today } from '../lib/date'
+import { plansWithTopic } from '../lib/tree'
+import type { StudyLog, StudyType } from '../types'
+import { planSubjectOf } from '../lib/stats'
+
+export const TYPES: { v: StudyType; l: string }[] = [
+  { v: 'teoria', l: 'Teoria / aula' },
+  { v: 'questoes', l: 'Questões' },
+  { v: 'revisao', l: 'Revisão' },
+  { v: 'leitura', l: 'Leitura (lei seca, PDF)' },
+  { v: 'videoaula', l: 'Videoaula' },
+]
+export const TYPE_LABEL: Record<StudyType, string> = { teoria: 'Teoria', questoes: 'Questões', revisao: 'Revisão', leitura: 'Leitura', videoaula: 'Videoaula' }
+
+export function StudyForm() {
+  const pre = useUI((s) => s.study)!
+  const close = useUI((s) => s.closeStudy)
+  const notify = useUI((s) => s.notify)
+  const saveLog = useStore((s) => s.saveLog)
+  const { data, scope } = useScope()
+  const subjects = useSubjectsInScope()
+  const allSubjects = useMemo(() => live(data.subjects).sort((a, b) => a.name.localeCompare(b.name)), [data])
+
+  const [date, setDate] = useState(pre.date ?? today())
+  const [subjectId, setSubjectId] = useState<string | null>(() => {
+    if (pre.subjectId && scope.plan && pre.topicId) return planSubjectOf(data, scope, pre as StudyLog)
+    return pre.subjectId ?? subjects[0]?.id ?? null
+  })
+  const [topicId, setTopicId] = useState<string | null>(pre.topicId ?? null)
+  const [type, setType] = useState<StudyType>(pre.type ?? 'teoria')
+  const [h, setH] = useState(String(Math.floor((pre.minutes ?? 0) / 60)))
+  const [m, setM] = useState(String((pre.minutes ?? 0) % 60))
+  const [qRight, setQRight] = useState(String(pre.qRight ?? ''))
+  const [qTotal, setQTotal] = useState(String(pre.qTotal ?? ''))
+  const [pages, setPages] = useState(String(pre.pages ?? ''))
+  const [note, setNote] = useState(pre.note ?? '')
+  const topicDone = topicId ? !!data.topics[topicId]?.done : false
+  const [markDone, setMarkDone] = useState(false)
+
+  // na visão "todos os planos" a disciplina vem do catálogo
+  const subjList = scope.plan ? subjects : allSubjects
+  // se o tópico pertence a outra disciplina do catálogo (vínculo entre editais), mantém a disciplina do catálogo no registro
+  const sharedWith = topicId ? plansWithTopic(data, topicId) : []
+  const minutes = (parseInt(h) || 0) * 60 + (parseInt(m) || 0)
+  const qr = parseInt(qRight) || 0
+  const qt = parseInt(qTotal) || 0
+  const valid = !!subjectId && (minutes > 0 || qt > 0 || (parseInt(pages) || 0) > 0) && qr <= qt
+
+  function save() {
+    if (!valid || !subjectId) return
+    const realSubject = topicId ? data.topics[topicId]?.subjectId ?? subjectId : subjectId
+    saveLog(
+      { id: pre.id, date, subjectId: realSubject, topicId, type, minutes, qRight: qr, qTotal: qt, pages: parseInt(pages) || 0, note, reviewId: pre.reviewId },
+      { markDone }
+    )
+    notify(sharedWith.length > 1 ? `Estudo registrado. Contou para ${sharedWith.length} planos.` : 'Estudo registrado.')
+    close()
+  }
+
+  return (
+    <Modal
+      title={pre.id ? 'Editar estudo' : pre.reviewId ? 'Registrar revisão' : 'Registrar estudo'}
+      onClose={close}
+      footer={
+        <>
+          <button className="btn ghost" onClick={close}>Cancelar</button>
+          <button className="btn primary" disabled={!valid} onClick={save}>
+            <Icon name="check" /> Salvar
+          </button>
+        </>
+      }
+    >
+      <div className="grid g2">
+        <label className="field">
+          <span>Data</span>
+          <input className="in" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        </label>
+        <label className="field">
+          <span>Tipo</span>
+          <select className="in" value={type} onChange={(e) => setType(e.target.value as StudyType)}>
+            {TYPES.map((t) => (
+              <option key={t.v} value={t.v}>{t.l}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <label className="field">
+        <span>Disciplina</span>
+        <select
+          className="in"
+          value={subjectId ?? ''}
+          onChange={(e) => {
+            setSubjectId(e.target.value || null)
+            setTopicId(null)
+          }}
+        >
+          {!subjList.length && <option value="">Cadastre uma disciplina primeiro</option>}
+          {subjList.map((s) => (
+            <option key={s.id} value={s.id}>{s.name}</option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
+        <span>Tópico</span>
+        <TopicSelect data={data} scope={scope} subjectId={subjectId} value={topicId} onChange={setTopicId} />
+      </label>
+      {sharedWith.length > 1 && (
+        <div className="shared-note">
+          <Icon name="link" size={16} />
+          <span>
+            Este tópico está em <b>{sharedWith.length} planos</b> ({sharedWith.join(', ')}). O registro conta para todos eles.
+          </span>
+        </div>
+      )}
+      <div className="grid g3">
+        <label className="field">
+          <span>Tempo</span>
+          <div className="row">
+            <input className="in" inputMode="numeric" value={h} onChange={(e) => setH(e.target.value.replace(/\D/g, ''))} aria-label="horas" />
+            <span className="muted">h</span>
+            <input className="in" inputMode="numeric" value={m} onChange={(e) => setM(e.target.value.replace(/\D/g, ''))} aria-label="minutos" />
+            <span className="muted">min</span>
+          </div>
+        </label>
+        <label className="field">
+          <span>Questões (acertos / total)</span>
+          <div className="row">
+            <input className="in" inputMode="numeric" value={qRight} placeholder="0" onChange={(e) => setQRight(e.target.value.replace(/\D/g, ''))} />
+            <span className="muted">/</span>
+            <input className="in" inputMode="numeric" value={qTotal} placeholder="0" onChange={(e) => setQTotal(e.target.value.replace(/\D/g, ''))} />
+          </div>
+        </label>
+        <label className="field">
+          <span>Páginas</span>
+          <input className="in" inputMode="numeric" value={pages} placeholder="0" onChange={(e) => setPages(e.target.value.replace(/\D/g, ''))} />
+        </label>
+      </div>
+      {qr > qt && <div className="small" style={{ color: 'var(--bad)' }}>Os acertos não podem passar do total de questões.</div>}
+      <label className="field">
+        <span>Comentário</span>
+        <textarea className="in" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Material usado, dúvidas, onde parou…" />
+      </label>
+      {topicId && !topicDone && (
+        <label className="check">
+          <input type="checkbox" checked={markDone} onChange={(e) => setMarkDone(e.target.checked)} /> Marcar o tópico como concluído
+        </label>
+      )}
+      {topicId && type !== 'revisao' && !pre.id && (
+        <div className="xs muted">As revisões de {data.settings.reviewIntervals.join(', ')} dias são agendadas automaticamente no primeiro estudo do tópico.</div>
+      )}
+    </Modal>
+  )
+}
