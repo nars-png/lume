@@ -6,6 +6,48 @@ import { Icon } from '../components/Icon'
 import { getConfig, setConfig, signIn, signUp, signOut, syncNow, useSync, SETUP_SQL } from '../lib/sync'
 import { today } from '../lib/date'
 import type { Data } from '../types'
+import { PALETTES, type PaletteId } from '../themes'
+
+function Appearance() {
+  const palette = useStore((s) => s.palette)
+  const theme = useStore((s) => s.theme)
+  const setUI = useStore((s) => s.setUI)
+  return (
+    <div className="card">
+      <div className="card-h">
+        <h2>Aparência</h2>
+        <div className="tabs">
+          <button className={theme === 'light' ? 'on' : ''} onClick={() => setUI({ theme: 'light' })}><Icon name="sun" size={14} /> Claro</button>
+          <button className={theme === 'dark' ? 'on' : ''} onClick={() => setUI({ theme: 'dark' })}><Icon name="moon" size={14} /> Noturno</button>
+        </div>
+      </div>
+      <div className="palettes">
+        {(Object.keys(PALETTES) as PaletteId[]).map((id) => {
+          const t = PALETTES[id][theme]
+          return (
+            <button key={id} className={'pal' + (palette === id ? ' on' : '')} onClick={() => setUI({ palette: id })} style={{ background: t.bg, color: t.ink, borderColor: palette === id ? t.primary : t.line }}>
+              <span className="pal-prev">
+                <span style={{ background: t.side, borderRight: `1px solid ${t.line}` }}>
+                  <i style={{ background: t['side-on'] }} />
+                  <i style={{ background: t['side-hover'] }} />
+                  <i style={{ background: t['side-hover'] }} />
+                </span>
+                <span style={{ background: t.bg }}>
+                  <b style={{ background: t.card, borderColor: t.line }}><i style={{ background: t.primary }} /><i style={{ background: t.c2 }} /><i style={{ background: t.c3 }} /></b>
+                </span>
+              </span>
+              <span className="row between" style={{ width: '100%' }}>
+                <span className="bold small">{PALETTES[id].name}</span>
+                {palette === id && <Icon name="check" size={16} />}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+      <div className="xs muted mt">A cor e o modo ficam salvos em cada aparelho. O botão de lua no topo alterna claro e noturno.</div>
+    </div>
+  )
+}
 
 export default function SettingsPage() {
   const data = useData()
@@ -61,6 +103,7 @@ export default function SettingsPage() {
 
   return (
     <div className="stack" style={{ maxWidth: 820 }}>
+      <Appearance />
       <div className="card">
         <div className="card-h"><h2><Icon name="cloud" /> Conta e sincronização</h2><span className="small muted">{sync.lastSync ? `última: ${new Date(sync.lastSync).toLocaleTimeString('pt-BR')}` : ''}</span></div>
         {!cfg ? (

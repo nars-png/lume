@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware'
 import type { CalEvent, Collection, Cycle, Data, ID, Plan, Review, StudyLog, Subject, Topic } from './types'
 import { COLLECTIONS } from './types'
 import { addDays, today } from './lib/date'
+import type { PaletteId } from './themes'
 
 export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36))
 const now = () => Date.now()
@@ -35,6 +36,7 @@ export interface TimerState {
 export interface UIState {
   activePlanId: ID | 'all'
   theme: 'light' | 'dark'
+  palette: PaletteId
   timer: TimerState
 }
 
@@ -81,6 +83,7 @@ export const useStore = create<Store>()(
         ...emptyData(),
         activePlanId: 'all',
         theme: 'light',
+        palette: 'classico',
         timer: { running: false, startedAt: null, accumulatedMs: 0, subjectId: null, topicId: null },
 
         set: put,
@@ -218,7 +221,7 @@ export const useStore = create<Store>()(
     {
       name: 'lume-data-v1',
       partialize: (s) => {
-        const out: Record<string, unknown> = { activePlanId: s.activePlanId, theme: s.theme, timer: s.timer, settings: s.settings }
+        const out: Record<string, unknown> = { activePlanId: s.activePlanId, theme: s.theme, palette: s.palette, timer: s.timer, settings: s.settings }
         COLLECTIONS.forEach((c) => (out[c] = s[c]))
         return out as Partial<Store>
       },

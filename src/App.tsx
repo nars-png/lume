@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
+import { applyTheme } from './themes'
 import { useStore, live } from './store'
 import { useUI, type Page } from './uiStore'
 import { useData } from './hooks'
@@ -61,9 +62,10 @@ export default function App() {
   const plans = live(data.plans).filter((p) => !p.archived)
   const nav = NAV.find((n) => n.p === page) ?? NAV[0]
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme
-  }, [theme])
+  const palette = useStore((s) => s.palette)
+  useLayoutEffect(() => {
+    applyTheme(palette, theme)
+  }, [palette, theme])
   useEffect(() => {
     if (activePlanId !== 'all' && (!data.plans[activePlanId] || data.plans[activePlanId].deleted)) setUI({ activePlanId: 'all' })
   }, [activePlanId, data.plans, setUI])

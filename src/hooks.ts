@@ -24,3 +24,10 @@ export function useSubjectsInScope() {
     return live(data.subjects).sort((a, b) => a.name.localeCompare(b.name))
   }, [data, scope])
 }
+
+import { tokens } from './themes'
+export function useColors() {
+  const palette = useStore((s) => s.palette)
+  const theme = useStore((s) => s.theme)
+  return tokens(palette, theme)
+}

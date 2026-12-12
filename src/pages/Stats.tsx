@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { BarChart, Bar as RBar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell, CartesianGrid } from 'recharts'
-import { useScope } from '../hooks'
+import { useColors, useScope } from '../hooks'
 import { live } from '../store'
 import { Bar, PctTag, Empty } from '../components/ui'
 import { TYPE_LABEL } from '../components/StudyForm'
@@ -14,11 +14,12 @@ const PERIODS = [
   { k: 90, l: '90 dias' },
   { k: 0, l: 'Desde o início' },
 ]
-const TYPE_COLORS: Record<StudyType, string> = { teoria: '#5b6fd6', questoes: '#3fb68b', revisao: '#e0607e', leitura: '#e5b93a', videoaula: '#4cb3d4' }
 
 export default function Stats() {
   const { data, scope } = useScope()
   const [period, setPeriod] = useState(30)
+  const col = useColors()
+  const TYPE_COLORS: Record<StudyType, string> = { teoria: col.c1, questoes: col.c2, revisao: col.bad, leitura: col.c3, videoaula: col.primary }
   const t = today()
   const allLogs = useMemo(() => scopedLogs(data, scope), [data, scope])
   const firstDate = allLogs.length ? allLogs[allLogs.length - 1].date : t
@@ -90,7 +91,7 @@ export default function Stats() {
                 <XAxis dataKey="d" fontSize={10} tickLine={false} axisLine={false} minTickGap={16} />
                 <YAxis fontSize={10} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}h`} />
                 <Tooltip formatter={(v) => [fmtMin(Number(v) * 60), 'Tempo']} cursor={{ fill: 'var(--soft)' }} />
-                <RBar dataKey="h" fill="#5b6fd6" radius={[4, 4, 0, 0]} />
+                <RBar dataKey="h" fill={col.c1} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -104,7 +105,7 @@ export default function Stats() {
                 <XAxis dataKey="d" fontSize={10} tickLine={false} axisLine={false} minTickGap={16} />
                 <YAxis fontSize={10} tickLine={false} axisLine={false} allowDecimals={false} />
                 <Tooltip formatter={(v) => [v, 'Questões']} cursor={{ fill: 'var(--soft)' }} />
-                <RBar dataKey="q" fill="#3fb68b" radius={[4, 4, 0, 0]} />
+                <RBar dataKey="q" fill={col.c2} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -120,7 +121,7 @@ export default function Stats() {
               <XAxis dataKey="d" fontSize={10} tickLine={false} axisLine={false} minTickGap={16} />
               <YAxis domain={[0, 100]} fontSize={10} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} />
               <Tooltip formatter={(v) => [`${v}%`, 'Acertos']} />
-              <Line dataKey="pct" stroke="#3448b0" strokeWidth={2} connectNulls dot={{ r: 3 }} />
+              <Line dataKey="pct" stroke={col.primary} strokeWidth={2} connectNulls dot={{ r: 3 }} />
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -163,7 +164,7 @@ export default function Stats() {
                 <XAxis dataKey="w" fontSize={11} tickLine={false} axisLine={false} />
                 <YAxis fontSize={10} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}h`} />
                 <Tooltip formatter={(v) => [fmtMin(Number(v) * 60), 'Tempo']} cursor={{ fill: 'var(--soft)' }} />
-                <RBar dataKey="h" fill="#f3b23c" radius={[4, 4, 0, 0]} />
+                <RBar dataKey="h" fill={col.c3} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

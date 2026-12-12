@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { BarChart, Bar as RBar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
-import { useScope } from '../hooks'
+import { useColors, useScope } from '../hooks'
 import { useUI } from '../uiStore'
 import { useStore, live } from '../store'
 import { Icon } from '../components/Icon'
@@ -15,6 +15,7 @@ export default function Home() {
   const go = useUI((s) => s.go)
   const openStudy = useUI((s) => s.openStudy)
   const loadDemo = useStore((s) => s.loadDemo)
+  const col = useColors()
   const t = today()
   const logs = useMemo(() => scopedLogs(data, scope), [data, scope])
   const all = totals(logs)
@@ -147,7 +148,7 @@ export default function Home() {
                   <XAxis dataKey="d" tickLine={false} axisLine={false} fontSize={12} />
                   <YAxis tickLine={false} axisLine={false} fontSize={11} tickFormatter={(v) => `${v}h`} />
                   <Tooltip formatter={(_v, _n, p) => [fmtMin((p.payload as { min: number }).min), 'Tempo']} cursor={{ fill: 'var(--soft)' }} />
-                  <RBar dataKey="h" radius={[6, 6, 0, 0]} fill="#5b6fd6" isAnimationActive={false} />
+                  <RBar dataKey="h" radius={[6, 6, 0, 0]} fill={col.c1} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
