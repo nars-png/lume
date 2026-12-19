@@ -1,79 +1,280 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../store'
+import type { PomoPhase, PomoSettings, TimerMode } from '../store'
 import { useUI } from '../uiStore'
 import { useScope, useSubjectsInScope } from '../hooks'
 import { Icon } from './Icon'
 import { TopicSelect } from './TopicSelect'
 import { fmtClock } from '../lib/date'
+import { elapsedOf, nextPhase, phaseMs } from '../lib/timer'
+
+const MODES: { id: TimerMode; label: string }[] = [
+  { id: 'cronometro', label: 'Cronômetro' },
+  { id: 'timer', label: 'Timer' },
+  { id: 'pomodoro', label: 'Pomodoro' },
+]
+const PHASES: { id: PomoPhase; label: string }[] = [
+  { id: 'estudo', label: 'Estudo' },
+  { id: 'curta', label: 'Pausa curta' },
+  { id: 'longa', label: 'Pausa longa' },
+]
+const PRESETS = [15, 25, 45, 60]
+
+let audio: AudioContext | null = null
+function unlockAudio() {
+  try {
+    audio ??= new AudioContext()
+    if (audio.state === 'suspended') audio.resume()
+  } catch {
+    /* sem som */
+  }
+}
+function chime() {
+  try {
+    unlockAudio()
+    if (!audio) return
+    const t0 = audio.currentTime
+    ;[0, 0.25, 0.5].forEach((d, i) => {
+      const o = audio!.createOscillator()
+      const g = audio!.createGain()
+      o.frequency.value = [660, 880, 990][i]
+      g.gain.setValueAtTime(0.0001, t0 + d)
+      g.gain.exponentialRampToValueAtTime(0.25, t0 + d + 0.02)
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.6)
+      o.connect(g).connect(audio!.destination)
+      o.start(t0 + d)
+      o.stop(t0 + d + 0.65)
+    })
+  } catch {
+    /* sem som */
+  }
+  try {
+    navigator.vibrate?.([200, 100, 200])
+  } catch {
+    /* sem vibração */
+  }
+}
+function systemNotify(msg: string) {
+  try {
+    if ('Notification' in window && Notification.permission === 'granted' && document.hidden) new Notification('Lume', { body: msg, icon: 'icon-192.png' })
+  } catch {
+    /* sem notificação */
+  }
+}
+function askNotifyPermission() {
+  try {
+    if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {})
+  } catch {
+    /* ignore */
+  }
+}
 
 export function Timer() {
   const timer = useStore((s) => s.timer)
   const setTimer = useStore((s) => s.setTimer)
   const openStudy = useUI((s) => s.openStudy)
+  const notify = useUI((s) => s.notify)
   const { data, scope } = useScope()
   const subjects = useSubjectsInScope()
   const [open, setOpen] = useState(false)
+  const [showCfg, setShowCfg] = useState(false)
   const [, tick] = useState(0)
 
   useEffect(() => {
     if (!timer.running) return
-    const i = setInterval(() => tick((x) => x + 1), 1000)
+    const i = setInterval(() => tick((x) => x + 1), 500)
     return () => clearInterval(i)
   }, [timer.running])
 
-  const elapsedMs = timer.accumulatedMs + (timer.running && timer.startedAt ? Date.now() - timer.startedAt : 0)
-  const sec = Math.floor(elapsedMs / 1000)
-  const active = timer.running || timer.accumulatedMs > 0
+  const total = phaseMs(timer)
+  const countdown = timer.mode !== 'cronometro'
+  const elapsedMs = elapsedOf(timer)
+  const remainingMs = Math.max(0, total - elapsedMs)
+  const shownSec = countdown ? Math.ceil(remainingMs / 1000) : Math.floor(elapsedMs / 1000)
+  const studyMs = timer.mode === 'pomodoro' ? timer.studiedMs + (timer.phase === 'estudo' ? elapsedMs : 0) : elapsedMs
+  const active = timer.running || timer.accumulatedMs > 0 || timer.studiedMs > 0 || timer.finished
+  const onBreak = timer.mode === 'pomodoro' && timer.phase !== 'estudo'
 
+  // fim da contagem: roda também com o painel fechado e ao reabrir o app depois do fim
   useEffect(() => {
-    document.title = timer.running ? `${fmtClock(sec)} · Lume` : 'Lume — estudos'
+    if (!countdown || !timer.running || !timer.startedAt || elapsedMs < total) return
+    const endAt = timer.startedAt + (total - timer.accumulatedMs)
+    chime()
+    if (timer.mode === 'timer') {
+      setTimer({ running: false, startedAt: null, accumulatedMs: total, finished: true })
+      notify('Tempo esgotado! Salve o estudo quando quiser.')
+      systemNotify('Tempo esgotado!')
+      setOpen(true)
+      return
+    }
+    const next = nextPhase(timer, total, timer.pomo.autoStart ? endAt : null)
+    setTimer(next)
+    const msg = timer.phase === 'estudo' ? (next.phase === 'longa' ? 'Sessão concluída! Hora da pausa longa.' : 'Sessão concluída! Hora de uma pausa curta.') : 'Fim da pausa. Bora estudar!'
+    notify(msg)
+    systemNotify(msg)
   })
 
-  const start = () => setTimer({ running: true, startedAt: Date.now() })
+  useEffect(() => {
+    const label = onBreak ? 'Pausa' : 'Lume'
+    document.title = timer.running ? `${fmtClock(shownSec)} · ${label}` : 'Lume — estudos'
+  })
+
+  const start = () => {
+    unlockAudio()
+    if (countdown) askNotifyPermission()
+    if (timer.finished) return
+    setTimer({ running: true, startedAt: Date.now() })
+  }
   const pause = () => setTimer({ running: false, startedAt: null, accumulatedMs: elapsedMs })
-  const reset = () => setTimer({ running: false, startedAt: null, accumulatedMs: 0 })
+  const reset = () => setTimer({ running: false, startedAt: null, accumulatedMs: 0, finished: false, phase: 'estudo', session: 1, studiedMs: 0 })
   const finish = () => {
-    const minutes = Math.max(1, Math.round(elapsedMs / 60000))
+    const minutes = Math.max(1, Math.round(studyMs / 60000))
     openStudy({ minutes, subjectId: timer.subjectId ?? undefined, topicId: timer.topicId })
     reset()
     setOpen(false)
   }
+  const skip = () => {
+    unlockAudio()
+    setTimer(nextPhase(timer, timer.phase === 'estudo' ? Math.min(elapsedMs, total) : 0, timer.running ? Date.now() : null))
+  }
+  const setMode = (m: TimerMode) => {
+    if (m === timer.mode) return
+    setTimer({ mode: m, running: false, startedAt: null, accumulatedMs: 0, finished: false, phase: 'estudo', session: 1, studiedMs: 0 })
+  }
+  const setTarget = (min: number) => {
+    if (!Number.isFinite(min)) return
+    const ms = Math.round(Math.min(Math.max(min, 1), 24 * 60) * 60000)
+    setTimer({ targetMs: ms, accumulatedMs: 0, finished: false, running: false, startedAt: null })
+  }
+  const setPomo = (p: Partial<PomoSettings>) => setTimer({ pomo: { ...timer.pomo, ...p } })
+  const pickPhase = (ph: PomoPhase) => setTimer({ phase: ph, accumulatedMs: 0, running: false, startedAt: null })
+
+  const status = timer.finished
+    ? 'Tempo esgotado'
+    : timer.running
+      ? onBreak
+        ? timer.phase === 'longa' ? 'Pausa longa' : 'Pausa curta'
+        : 'Estudando'
+      : timer.accumulatedMs > 0
+        ? 'Pausado'
+        : 'Pronto para começar'
+  const progress = countdown ? Math.min(1, elapsedMs / (total || 1)) : 0
+  const editingTime = !timer.running && timer.accumulatedMs === 0 && !timer.finished
+  const modeLocked = active
 
   return (
     <div className="fab">
       {open && (
         <div className="timer-panel">
           <div className="row between">
-            <b>Cronômetro</b>
+            <div className="tabs timer-modes" title={modeLocked ? 'Salve ou zere o tempo atual para trocar de modo' : undefined}>
+              {MODES.map((m) => (
+                <button key={m.id} className={m.id === timer.mode ? 'on' : ''} disabled={modeLocked && m.id !== timer.mode} onClick={() => setMode(m.id)}>
+                  {m.label}
+                </button>
+              ))}
+            </div>
             <button className="btn icon ghost" onClick={() => setOpen(false)} aria-label="Minimizar">
               <Icon name="down" />
             </button>
           </div>
-          <div className="clock">{fmtClock(sec)}</div>
-          <select className="in" value={timer.subjectId ?? ''} onChange={(e) => setTimer({ subjectId: e.target.value || null, topicId: null })}>
-            <option value="">Disciplina (opcional)</option>
-            {subjects.map((s) => (
-              <option key={s.id} value={s.id}>{s.name}</option>
-            ))}
-          </select>
-          {timer.subjectId && <TopicSelect data={data} scope={scope} subjectId={timer.subjectId} value={timer.topicId} onChange={(t) => setTimer({ topicId: t })} />}
+
+          <div className={'timer-status' + (onBreak ? ' break' : '') + (timer.finished ? ' done' : '')}>● {status}</div>
+          {countdown && (
+            <div className="timer-bar">
+              <div style={{ width: `${progress * 100}%` }} />
+            </div>
+          )}
+          <div className="clock">{fmtClock(shownSec)}</div>
+
+          {timer.mode === 'timer' && editingTime && (
+            <div className="timer-pick">
+              <label className="row small muted">
+                Minutos:
+                <input className="in sm" type="number" min={1} max={1440} value={Math.round(timer.targetMs / 60000)} onChange={(e) => setTarget(Number(e.target.value))} />
+              </label>
+              <div className="row wrap">
+                {PRESETS.map((m) => (
+                  <button key={m} className={'btn sm' + (timer.targetMs === m * 60000 ? ' primary' : '')} onClick={() => setTarget(m)}>
+                    {m === 60 ? '1h' : `${m}min`}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {timer.mode === 'pomodoro' && (
+            <>
+              <div className="small muted center">
+                {onBreak ? 'Intervalo' : `Sessão ${timer.session} de ${timer.pomo.rounds}`}
+                {timer.studiedMs > 0 && ` · ${Math.round(timer.studiedMs / 60000)} min estudados`}
+              </div>
+              <div className="tabs timer-phases">
+                {PHASES.map((p) => (
+                  <button key={p.id} className={p.id === timer.phase ? 'on' : ''} disabled={timer.running} onClick={() => pickPhase(p.id)}>
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+
+          {!onBreak && (
+            <>
+              <select className="in" value={timer.subjectId ?? ''} onChange={(e) => setTimer({ subjectId: e.target.value || null, topicId: null })}>
+                <option value="">Disciplina (opcional)</option>
+                {subjects.map((s) => (
+                  <option key={s.id} value={s.id}>{s.name}</option>
+                ))}
+              </select>
+              {timer.subjectId && <TopicSelect data={data} scope={scope} subjectId={timer.subjectId} value={timer.topicId} onChange={(t) => setTimer({ topicId: t })} />}
+            </>
+          )}
+
           <div className="row">
             {timer.running ? (
               <button className="btn grow" onClick={pause}><Icon name="pause" /> Pausar</button>
             ) : (
-              <button className="btn primary grow" onClick={start}><Icon name="play" /> {active ? 'Continuar' : 'Iniciar'}</button>
+              <button className="btn primary grow" onClick={start} disabled={timer.finished}>
+                <Icon name="play" /> {timer.accumulatedMs > 0 ? 'Continuar' : 'Iniciar'}
+              </button>
             )}
-            <button className="btn accent" onClick={finish} disabled={!active}><Icon name="stop" /> Concluir</button>
+            <button className="btn accent" onClick={finish} disabled={studyMs < 1000} title="Registrar o tempo estudado">
+              <Icon name="check" /> Salvar
+            </button>
           </div>
-          {active && !timer.running && (
-            <button className="btn ghost sm" onClick={reset}>Zerar cronômetro</button>
+          <div className="row between">
+            {active ? (
+              <button className="btn ghost sm" onClick={reset}>Zerar</button>
+            ) : (
+              <span />
+            )}
+            {timer.mode === 'pomodoro' && (
+              <div className="row">
+                <button className="btn ghost sm" onClick={skip}><Icon name="right" size={14} /> Pular sessão</button>
+                <button className="btn ghost sm icon" onClick={() => setShowCfg(!showCfg)} aria-label="Ajustes do pomodoro"><Icon name="settings" size={15} /></button>
+              </div>
+            )}
+          </div>
+
+          {timer.mode === 'pomodoro' && showCfg && (
+            <div className="pomo-cfg">
+              <label>Estudo (min)<input className="in sm" type="number" min={1} max={240} value={timer.pomo.focusMin} onChange={(e) => setPomo({ focusMin: clamp(e.target.value, 1, 240) })} /></label>
+              <label>Pausa curta (min)<input className="in sm" type="number" min={1} max={60} value={timer.pomo.shortMin} onChange={(e) => setPomo({ shortMin: clamp(e.target.value, 1, 60) })} /></label>
+              <label>Pausa longa (min)<input className="in sm" type="number" min={1} max={120} value={timer.pomo.longMin} onChange={(e) => setPomo({ longMin: clamp(e.target.value, 1, 120) })} /></label>
+              <label>Sessões até a pausa longa<input className="in sm" type="number" min={1} max={12} value={timer.pomo.rounds} onChange={(e) => setPomo({ rounds: clamp(e.target.value, 1, 12) })} /></label>
+              <label className="check">
+                <input type="checkbox" checked={timer.pomo.autoStart} onChange={(e) => setPomo({ autoStart: e.target.checked })} />
+                Começar a próxima fase sozinho
+              </label>
+            </div>
           )}
         </div>
       )}
       <div className="row">
         {active && !open && (
-          <button className="fab-pill" onClick={() => setOpen(true)}>
-            {timer.running ? '●' : '❚❚'} {fmtClock(sec)}
+          <button className={'fab-pill' + (onBreak ? ' break' : '')} onClick={() => setOpen(true)}>
+            {timer.finished ? '✓' : timer.running ? (onBreak ? '☕' : '●') : '❚❚'} {fmtClock(shownSec)}
           </button>
         )}
         <button className={'fab-btn' + (timer.running ? ' run' : '')} onClick={() => setOpen(!open)} aria-label="Cronômetro">
@@ -82,4 +283,9 @@ export function Timer() {
       </div>
     </div>
   )
+}
+
+function clamp(v: string, min: number, max: number): number {
+  const n = Math.round(Number(v))
+  return Number.isFinite(n) ? Math.min(Math.max(n, min), max) : min
 }

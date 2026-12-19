@@ -25,12 +25,52 @@ export function emptyData(): Data {
   }
 }
 
+export type TimerMode = 'cronometro' | 'timer' | 'pomodoro'
+export type PomoPhase = 'estudo' | 'curta' | 'longa'
+
+export interface PomoSettings {
+  focusMin: number
+  shortMin: number
+  longMin: number
+  /** sessões de estudo antes da pausa longa */
+  rounds: number
+  /** começa a próxima fase sozinho */
+  autoStart: boolean
+}
+
 export interface TimerState {
   running: boolean
   startedAt: number | null
+  /** tempo corrido da fase atual (ou do cronômetro) */
   accumulatedMs: number
   subjectId: ID | null
   topicId: ID | null
+  mode: TimerMode
+  /** duração escolhida no modo timer */
+  targetMs: number
+  /** timer chegou a zero */
+  finished: boolean
+  phase: PomoPhase
+  /** sessão de estudo atual no pomodoro (1..rounds) */
+  session: number
+  /** tempo de estudo já concluído nas sessões anteriores do pomodoro */
+  studiedMs: number
+  pomo: PomoSettings
+}
+
+export const DEFAULT_TIMER: TimerState = {
+  running: false,
+  startedAt: null,
+  accumulatedMs: 0,
+  subjectId: null,
+  topicId: null,
+  mode: 'cronometro',
+  targetMs: 25 * 60000,
+  finished: false,
+  phase: 'estudo',
+  session: 1,
+  studiedMs: 0,
+  pomo: { focusMin: 25, shortMin: 5, longMin: 15, rounds: 4, autoStart: false },
 }
 
 export interface UIState {
@@ -84,7 +124,7 @@ export const useStore = create<Store>()(
         activePlanId: 'all',
         theme: 'light',
         palette: 'classico',
-        timer: { running: false, startedAt: null, accumulatedMs: 0, subjectId: null, topicId: null },
+        timer: DEFAULT_TIMER,
 
         set: put,
         remove(col, id) {
@@ -224,6 +264,12 @@ export const useStore = create<Store>()(
         const out: Record<string, unknown> = { activePlanId: s.activePlanId, theme: s.theme, palette: s.palette, timer: s.timer, settings: s.settings }
         COLLECTIONS.forEach((c) => (out[c] = s[c]))
         return out as Partial<Store>
+      },
+      // estados salvos antes do timer/pomodoro não têm os campos novos
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as Partial<Store>
+        const t = (p.timer ?? {}) as Partial<TimerState>
+        return { ...current, ...p, timer: { ...DEFAULT_TIMER, ...t, pomo: { ...DEFAULT_TIMER.pomo, ...t.pomo } } }
       },
     }
   )
