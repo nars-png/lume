@@ -8,7 +8,9 @@ import { TopicSelect } from './TopicSelect'
 import { addDays, fmtDate, fmtMin, today, weekday, WEEKDAYS } from '../lib/date'
 import { byDateOrder, isPending, isStudyDay, nextStudyDay, pushSchedule, reschedule, rulesOf, studyDayFrom, type Changes } from '../lib/goals'
 import type { Data, Goal, GoalKind, StudyType } from '../types'
-import type { Scope } from '../lib/stats'
+import { effectiveReviews, reviewsInScope, type Scope } from '../lib/stats'
+import { ReviewItem } from '../pages/Reviews'
+import { overdueGoals } from '../lib/goals'
 
 export const GOAL_KINDS: { v: GoalKind; l: string; color: string }[] = [
   { v: 'estudo', l: 'Estudo', color: 'var(--primary)' },
@@ -256,6 +258,60 @@ export function GoalRoutine() {
         })}
       </div>
       <div className="xs muted">Ao remarcar, as metas que não couberem no limite passam para o próximo dia de estudo, pulando as folgas.</div>
+    </div>
+  )
+}
+
+/**
+ * Bloco "Hoje": metas do dia (ou as próximas, se hoje não tem meta), metas atrasadas e revisões do dia.
+ * Usado no Início e no Ciclo; tudo vem das mesmas metas do calendário.
+ */
+export function TodayPanel({ maxReviews = 5 }: { maxReviews?: number }) {
+  const { data, scope } = useScope()
+  const go = useUI((s) => s.go)
+  const t = today()
+  const [form, setForm] = useState<{ goal?: Goal; date: string } | null>(null)
+  const [resch, setResch] = useState<Goal[] | null>(null)
+  const notify = useUI((s) => s.notify)
+  const goals = useMemo(() => goalsInScope(data, scope).sort(byDateOrder), [data, scope])
+  const todays = goals.filter((g) => g.date === t)
+  const late = overdueGoals(goals, t)
+  const nextDate = todays.length ? t : goals.find((g) => g.date > t && isPending(g))?.date
+  const shown = nextDate ? goals.filter((g) => g.date === nextDate) : []
+  const reviews = useMemo(
+    () => effectiveReviews(reviewsInScope(data, scope), t).filter((r) => r.status === 'pendente' && r.dueDate <= t).sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1)),
+    [data, scope, t]
+  )
+  const doneN = todays.filter((g) => g.done).length
+  const mins = shown.reduce((a, g) => a + g.minutes, 0)
+
+  return (
+    <div className="card">
+      <div className="card-h">
+        <span className="label">
+          {todays.length ? `Hoje · ${weekday(t)}, ${fmtDate(t)} · ${doneN}/${todays.length} metas · ${fmtMin(mins)}` : nextDate ? `Próximas metas · ${weekday(nextDate)}, ${fmtDate(nextDate)} · ${fmtMin(mins)}` : `Hoje · ${weekday(t)}, ${fmtDate(t)}`}
+        </span>
+        <div className="row" style={{ gap: 4 }}>
+          <button className="btn sm ghost" onClick={() => setForm({ date: nextDate ?? t })}><Icon name="plus" size={14} /> Meta</button>
+          <button className="btn sm ghost" onClick={() => go('calendario')}>Calendário <Icon name="right" size={14} /></button>
+        </div>
+      </div>
+      {late.length > 0 && (
+        <div className="late-banner">
+          <span className="grow small"><b>{late.length} {late.length === 1 ? 'meta atrasada' : 'metas atrasadas'}</b> de dias anteriores ({fmtMin(late.reduce((a, g) => a + g.minutes, 0))}).</span>
+          <button className="btn sm primary" onClick={() => setResch(late)}>Replanejar</button>
+        </div>
+      )}
+      {!todays.length && nextDate && <div className="small muted">Nenhuma meta para hoje. Estas são as próximas; dá para adiantar.</div>}
+      {shown.map((g) => <GoalItem key={g.id} g={g} onEdit={(goal) => setForm({ goal, date: goal.date })} />)}
+      {!goals.length && <div className="small muted">Nenhuma meta no calendário ainda. Crie metas em Calendário ou pelo botão + Meta.</div>}
+
+      <div className="label mt">Revisões de hoje{reviews.length ? ` · ${reviews.length}` : ''}</div>
+      {reviews.length ? reviews.slice(0, maxReviews).map((r) => <ReviewItem key={r.id} r={r} />) : <div className="small muted">Nenhuma revisão pendente para hoje.</div>}
+      {reviews.length > maxReviews && <button className="btn sm ghost mt" onClick={() => go('revisoes')}>+ {reviews.length - maxReviews} revisões <Icon name="right" size={14} /></button>}
+
+      {form && <GoalForm goal={form.goal} date={form.date} onClose={() => setForm(null)} />}
+      {resch && <RescheduleModal date={resch[0].date} initial={resch} onClose={() => setResch(null)} onDone={(_p, msg) => notify(msg)} />}
     </div>
   )
 }

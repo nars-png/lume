@@ -5,7 +5,7 @@ import { useScope, useSubjectsInScope } from '../hooks'
 import { Modal } from './ui'
 import { TopicSelect } from './TopicSelect'
 import { Icon } from './Icon'
-import { today } from '../lib/date'
+import { fmtDate, today } from '../lib/date'
 import { plansWithTopic } from '../lib/tree'
 import type { StudyLog, StudyType } from '../types'
 import { planSubjectOf } from '../lib/stats'
@@ -43,6 +43,20 @@ export function StudyForm() {
   const [note, setNote] = useState(pre.note ?? '')
   const topicDone = topicId ? !!data.topics[topicId]?.done : false
   const [markDone, setMarkDone] = useState(false)
+  const pendingRev = topicId
+    ? live(data.reviews).filter((r) => r.topicId === topicId && r.status === 'pendente').sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1))
+    : []
+  const [sched, setSched] = useState<boolean | null>(null)
+  const schedOn = sched ?? (!pendingRev.length && type !== 'revisao')
+  const revCandidate = !pre.reviewId && type === 'revisao' ? pendingRev[0] : undefined
+  const [markRev, setMarkRev] = useState(true)
+  const [ivs, setIvs] = useState<number[]>(data.settings.reviewIntervals)
+  const [addIv, setAddIv] = useState<string | null>(null)
+  const commitIv = () => {
+    const v = parseInt(addIv ?? '')
+    if (v > 0 && !ivs.includes(v)) setIvs([...ivs, v].sort((a, b) => a - b))
+    setAddIv(null)
+  }
 
   // na visão "todos os planos" a disciplina vem do catálogo
   const subjList = scope.plan ? subjects : allSubjects
@@ -57,8 +71,8 @@ export function StudyForm() {
     if (!valid || !subjectId) return
     const realSubject = topicId ? data.topics[topicId]?.subjectId ?? subjectId : subjectId
     saveLog(
-      { id: pre.id, date, subjectId: realSubject, topicId, type, minutes, qRight: qr, qTotal: qt, pages: parseInt(pages) || 0, note, reviewId: pre.reviewId, goalId: pre.goalId },
-      { markDone }
+      { id: pre.id, date, subjectId: realSubject, topicId, type, minutes, qRight: qr, qTotal: qt, pages: parseInt(pages) || 0, note, reviewId: pre.reviewId ?? (revCandidate && markRev ? revCandidate.id : undefined), goalId: pre.goalId },
+      { markDone, reviews: pre.id || !topicId || !schedOn || !ivs.length ? 'no' : 'yes', intervals: ivs }
     )
     notify(sharedWith.length > 1 ? `Estudo registrado. Contou para ${sharedWith.length} planos.` : 'Estudo registrado.')
     close()
@@ -111,12 +125,65 @@ export function StudyForm() {
         <span>Tópico</span>
         <TopicSelect data={data} scope={scope} subjectId={subjectId} value={topicId} onChange={setTopicId} />
       </label>
+      {topicId && (
+        <div className="done-ask">
+          <Icon name="check" size={15} />
+          <span className="grow small">{topicDone ? 'Tópico já concluído.' : markDone ? 'Tópico será marcado como concluído.' : 'Terminou este tópico?'}</span>
+          {!topicDone && (
+            <button className={'btn sm' + (markDone ? '' : ' primary')} onClick={() => setMarkDone(!markDone)}>
+              {markDone ? 'Desfazer' : <><Icon name="check" size={14} /> Sim, concluí</>}
+            </button>
+          )}
+        </div>
+      )}
+      {revCandidate && (
+        <label className="check">
+          <input type="checkbox" checked={markRev} onChange={(e) => setMarkRev(e.target.checked)} /> Marcar a revisão de {revCandidate.intervalDays} {revCandidate.intervalDays === 1 ? 'dia' : 'dias'} (vence {fmtDate(revCandidate.dueDate)}) como feita
+        </label>
+      )}
       {sharedWith.length > 1 && (
         <div className="shared-note">
           <Icon name="link" size={16} />
           <span>
             Este tópico está em <b>{sharedWith.length} planos</b> ({sharedWith.join(', ')}). O registro conta para todos eles.
           </span>
+        </div>
+      )}
+      {topicId && !pre.id && (
+        <div className="stack" style={{ gap: 8 }}>
+          <label className="check">
+            <input type="checkbox" checked={schedOn} onChange={(e) => setSched(e.target.checked)} /> Programar revisões
+          </label>
+          {schedOn && (
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+              {ivs.map((d) => (
+                <span key={d} className="iv-chip">
+                  {d}d
+                  <button aria-label={`Remover ${d} dias`} onClick={() => setIvs(ivs.filter((x) => x !== d))}><Icon name="x" size={12} /></button>
+                </span>
+              ))}
+              {addIv === null ? (
+                <button className="iv-add" aria-label="Adicionar intervalo" onClick={() => setAddIv('')}><Icon name="plus" size={14} /></button>
+              ) : (
+                <input
+                  className="in"
+                  autoFocus
+                  style={{ width: 70, padding: '3px 8px' }}
+                  inputMode="numeric"
+                  placeholder="dias"
+                  value={addIv}
+                  onChange={(e) => setAddIv(e.target.value.replace(/\D/g, ''))}
+                  onKeyDown={(e) => e.key === 'Enter' && commitIv()}
+                  onBlur={commitIv}
+                />
+              )}
+            </div>
+          )}
+          {pendingRev.length > 0 && (
+            <div className="xs muted">
+              Este tópico já tem {pendingRev.length} {pendingRev.length === 1 ? 'revisão agendada' : 'revisões agendadas'} (próxima em {fmtDate(pendingRev[0].dueDate)}).{schedOn ? ' Elas serão refeitas a partir desta data.' : ''}
+            </div>
+          )}
         </div>
       )}
       <div className="grid g3">
@@ -147,14 +214,6 @@ export function StudyForm() {
         <span>Comentário</span>
         <textarea className="in" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Material usado, dúvidas, onde parou…" />
       </label>
-      {topicId && !topicDone && (
-        <label className="check">
-          <input type="checkbox" checked={markDone} onChange={(e) => setMarkDone(e.target.checked)} /> Marcar o tópico como concluído
-        </label>
-      )}
-      {topicId && type !== 'revisao' && !pre.id && (
-        <div className="xs muted">As revisões de {data.settings.reviewIntervals.join(', ')} dias são agendadas automaticamente no primeiro estudo do tópico.</div>
-      )}
     </Modal>
   )
 }
