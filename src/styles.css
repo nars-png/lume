@@ -304,3 +304,28 @@ textarea.in { resize: vertical; min-height: 70px; }
 .iv-chip { display: inline-flex; align-items: center; gap: 4px; background: var(--ok-soft); color: var(--ok); font-weight: 700; font-size: 0.82rem; border-radius: 6px; padding: 3px 4px 3px 9px; }
 .iv-chip button { border: 0; background: none; color: inherit; cursor: pointer; display: inline-flex; padding: 2px; }
 .iv-add { border: 0; width: 24px; height: 24px; border-radius: 99px; background: var(--ok); color: #fff; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.mode-card { display: flex; gap: 12px; align-items: flex-start; border: 1px solid var(--line); border-radius: 12px; padding: 14px; cursor: pointer; }
+.mode-card.on { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+.mode-card > input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--primary); flex: none; }
+.mode-calc { background: var(--soft); border-radius: 10px; padding: 10px 12px; margin-top: 10px; font-size: 0.86rem; display: flex; flex-direction: column; gap: 4px; }
+
+/* constância */
+.heat-wrap { overflow-x: auto; }
+.heat { display: grid; grid-template-rows: repeat(7, 11px); gap: 3px; min-width: 640px; }
+.heat i { border-radius: 3px; background: var(--soft); display: block; }
+.heat i.l1 { background: color-mix(in srgb, var(--primary) 28%, var(--soft)); }
+.heat i.l2 { background: color-mix(in srgb, var(--primary) 60%, var(--soft)); }
+.heat i.l3 { background: var(--primary); }
+.heat i.out { background: transparent; }
+.heat i.fut { opacity: 0.4; }
+.seq { display: flex; height: 30px; border-radius: 8px; overflow: hidden; gap: 2px; margin-top: 6px; }
+.seq span { background: var(--soft); min-width: 3px; display: flex; align-items: center; justify-content: center; font-size: 0.72rem; font-weight: 700; color: var(--on-primary); }
+.seq span.on { background: var(--primary); }
+.months { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.month { background: var(--soft); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.month.fut { opacity: 0.45; }
+.month .up { color: var(--ok); }
+.month .down { color: var(--bad); }
+.quote { display: flex; gap: 12px; align-items: center; }
+.quote .q { font-size: 2.2rem; line-height: 1; color: var(--accent); font-family: Georgia, serif; }
+.quote p { margin: 0; font-style: italic; }

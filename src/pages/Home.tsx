@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { BarChart, Bar as RBar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import { useColors, useScope } from '../hooks'
 import { useUI } from '../uiStore'
@@ -8,7 +8,11 @@ import { Bar, PctTag, Empty } from '../components/ui'
 import { addDays, diffDays, fmtDate, fmtMin, startOfWeek, today, WEEKDAYS, parseISO } from '../lib/date'
 import { editalProgress, scopedLogs, streak, totals, sumBy, planSubjectOf } from '../lib/stats'
 import { cycleProgress } from './Cycle'
-import { TodayPanel } from '../components/Goals'
+import { TodayPanel, goalsInScope } from '../components/Goals'
+import { WeeklyGoalsModal } from '../components/WeeklyGoals'
+import { weeklyTargets } from '../lib/weekly'
+import { quoteOfDay } from '../lib/quotes'
+import { bestStreak, minutesByDay } from '../lib/consistency'
 
 export default function Home() {
   const { data, scope } = useScope()
@@ -35,7 +39,13 @@ export default function Home() {
     .sort((a, b) => (a.date < b.date ? -1 : 1))[0]
   const cycle = scope.plan ? live(data.cycles).find((c) => c.planId === scope.plan!.id) : undefined
   const cyc = cycle ? cycleProgress(data, scope, cycle) : null
-  const goals = data.settings
+  const [weeklyOpen, setWeeklyOpen] = useState(false)
+  const setStatsTab = useUI((s) => s.setStatsTab)
+  const quote = quoteOfDay(t)
+  const record = bestStreak(minutesByDay(logs))
+  const scopedGoals = goalsInScope(data, scope)
+  const target = weeklyTargets(data.settings, scopedGoals, logs, wk, t)
+  const autoTarget = weeklyTargets({ ...data.settings, weeklyGoalMode: 'auto' }, scopedGoals, logs, wk, t)
 
   const weekChart = Array.from({ length: 7 }, (_, i) => {
     const d = addDays(wk, i)
@@ -75,19 +85,22 @@ export default function Home() {
           <div className="v">{prog.pct}% <small>({prog.done} de {prog.total})</small></div>
           <div className="s"><Bar pct={prog.pct} kind="ok" /></div>
         </div>
-        <div className="card kpi">
-          <div className="label">Sequência</div>
-          <div className="v" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Icon name="flame" size={24} className="" /> {st} <small>{st === 1 ? 'dia' : 'dias'}</small>
+        <div className="card quote">
+          <span className="q">“</span>
+          <div>
+            <p className="small">{quote.text}</p>
+            {quote.author && <div className="xs muted" style={{ marginTop: 4 }}>— {quote.author}</div>}
           </div>
-          <div className="s">dias seguidos estudando</div>
         </div>
       </div>
 
       <div className="card">
         <div className="card-h">
           <span className="label">Constância nos últimos 30 dias</span>
-          <button className="btn sm ghost" onClick={() => go('calendario')}>Calendário <Icon name="right" size={14} /></button>
+          <button className="btn sm ghost" onClick={() => { setStatsTab('constancia'); go('estatisticas') }}>Ver detalhes <Icon name="right" size={14} /></button>
+        </div>
+        <div className="small" style={{ marginBottom: 10 }}>
+          <Icon name="flame" size={15} /> <b>{st} {st === 1 ? 'dia seguido' : 'dias seguidos'}</b>. Seu recorde é de <b>{record} {record === 1 ? 'dia' : 'dias'}</b>.
         </div>
         <div className="streak">
           {Array.from({ length: 30 }, (_, i) => {
@@ -158,12 +171,16 @@ export default function Home() {
           <div className="card">
             <div className="card-h">
               <span className="label">Metas da semana</span>
-              <button className="btn sm ghost" onClick={() => go('ajustes')}><Icon name="settings" size={14} /></button>
+              <div className="row" style={{ gap: 6 }}>
+                <span className="tag">{target.mode === 'auto' ? (target.hasPlan ? 'automática' : 'automática · sem metas na semana') : 'manual'}</span>
+                <button className="btn sm ghost" aria-label="Configurar metas da semana" onClick={() => setWeeklyOpen(true)}><Icon name="settings" size={14} /></button>
+              </div>
             </div>
-            <div className="small">Horas de estudo: <b>{fmtMin(week.minutes)}</b> / {goals.weeklyGoalMin ? fmtMin(goals.weeklyGoalMin) : 'sem meta'}</div>
-            <div className="mt" style={{ marginTop: 6 }}><Bar pct={goals.weeklyGoalMin ? (100 * week.minutes) / goals.weeklyGoalMin : 0} /></div>
-            <div className="small mt">Questões: <b>{week.qTotal}</b> / {goals.weeklyQuestionsGoal || 'sem meta'}</div>
-            <div style={{ marginTop: 6 }}><Bar pct={goals.weeklyQuestionsGoal ? (100 * week.qTotal) / goals.weeklyQuestionsGoal : 0} kind="accent" /></div>
+            <div className="small">Horas de estudo: <b>{fmtMin(week.minutes)}</b> / {target.minutes ? fmtMin(target.minutes) : 'sem meta'}</div>
+            <div className="mt" style={{ marginTop: 6 }}><Bar pct={target.minutes ? (100 * week.minutes) / target.minutes : 0} /></div>
+            <div className="small mt">Questões: <b>{week.qTotal}</b> / {target.questions || 'sem meta'}</div>
+            <div style={{ marginTop: 6 }}><Bar pct={target.questions ? (100 * week.qTotal) / target.questions : 0} kind="accent" /></div>
+            {weeklyOpen && <WeeklyGoalsModal settings={data.settings} auto={autoTarget} onClose={() => setWeeklyOpen(false)} />}
           </div>
           <div className="card">
             <span className="label">Disciplinas na semana</span>

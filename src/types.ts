@@ -117,6 +117,8 @@ export interface Settings {
   reviewIntervals: number[]
   weeklyGoalMin: number
   weeklyQuestionsGoal: number
+  /** metas semanais: automática (segue as metas do calendário) ou manual */
+  weeklyGoalMode?: 'auto' | 'manual'
   /** limite de minutos de metas por dia usado ao remarcar (padrão 180) */
   goalDayMin?: number
   /** dias da semana sem estudo, 0 = domingo */
