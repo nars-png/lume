@@ -57,7 +57,7 @@ export function StudyForm() {
     if (!valid || !subjectId) return
     const realSubject = topicId ? data.topics[topicId]?.subjectId ?? subjectId : subjectId
     saveLog(
-      { id: pre.id, date, subjectId: realSubject, topicId, type, minutes, qRight: qr, qTotal: qt, pages: parseInt(pages) || 0, note, reviewId: pre.reviewId },
+      { id: pre.id, date, subjectId: realSubject, topicId, type, minutes, qRight: qr, qTotal: qt, pages: parseInt(pages) || 0, note, reviewId: pre.reviewId, goalId: pre.goalId },
       { markDone }
     )
     notify(sharedWith.length > 1 ? `Estudo registrado. Contou para ${sharedWith.length} planos.` : 'Estudo registrado.')

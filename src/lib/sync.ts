@@ -115,7 +115,7 @@ export function startSync() {
   // envia alterações locais alguns segundos depois de cada mudança
   useStore.subscribe((s, prev) => {
     if (applyingRemote || !session) return
-    const changed = s.logs !== prev.logs || s.topics !== prev.topics || s.plans !== prev.plans || s.subjects !== prev.subjects || s.reviews !== prev.reviews || s.cycles !== prev.cycles || s.events !== prev.events || s.settings !== prev.settings
+    const changed = s.logs !== prev.logs || s.topics !== prev.topics || s.plans !== prev.plans || s.subjects !== prev.subjects || s.reviews !== prev.reviews || s.cycles !== prev.cycles || s.events !== prev.events || s.goals !== prev.goals || s.settings !== prev.settings
     if (!changed) return
     if (pushTimer) clearTimeout(pushTimer)
     pushTimer = setTimeout(syncNow, 2500)

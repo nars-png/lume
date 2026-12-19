@@ -9,6 +9,8 @@ import { addDays, diffDays, fmtDate, fmtMin, startOfWeek, today, WEEKDAYS, parse
 import { effectiveReviews, editalProgress, reviewsInScope, scopedLogs, streak, totals, sumBy, planSubjectOf } from '../lib/stats'
 import { cycleProgress } from './Cycle'
 import { ReviewItem } from './Reviews'
+import { GoalItem, goalsInScope } from '../components/Goals'
+import { byDateOrder, overdueGoals } from '../lib/goals'
 
 export default function Home() {
   const { data, scope } = useScope()
@@ -39,6 +41,9 @@ export default function Home() {
   const cycle = scope.plan ? live(data.cycles).find((c) => c.planId === scope.plan!.id) : undefined
   const cyc = cycle ? cycleProgress(data, scope, cycle) : null
   const goals = data.settings
+  const scopedGoals = goalsInScope(data, scope).sort(byDateOrder)
+  const goalsToday = scopedGoals.filter((g) => g.date === t)
+  const lateGoals = overdueGoals(scopedGoals, t)
 
   const weekChart = Array.from({ length: 7 }, (_, i) => {
     const d = addDays(wk, i)
@@ -104,6 +109,21 @@ export default function Home() {
 
       <div className="grid g-main">
         <div className="stack">
+          {(goalsToday.length > 0 || lateGoals.length > 0) && (
+            <div className="card">
+              <div className="card-h">
+                <span className="label">Metas de hoje · {goalsToday.filter((g) => g.done).length}/{goalsToday.length}</span>
+                <button className="btn sm ghost" onClick={() => go('calendario')}>Calendário <Icon name="right" size={14} /></button>
+              </div>
+              {lateGoals.length > 0 && (
+                <div className="late-banner">
+                  <span className="grow small"><b>{lateGoals.length} {lateGoals.length === 1 ? 'meta atrasada' : 'metas atrasadas'}.</b> Replaneje no calendário.</span>
+                  <button className="btn sm primary" onClick={() => go('calendario')}>Replanejar</button>
+                </div>
+              )}
+              {goalsToday.map((g) => <GoalItem key={g.id} g={g} />)}
+            </div>
+          )}
           {cyc && cyc.next && (
             <div className="card">
               <div className="card-h">

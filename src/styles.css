@@ -289,3 +289,13 @@ textarea.in { resize: vertical; min-height: 70px; }
 .pal-prev b { flex: 1; border: 1px solid; border-radius: 6px; display: flex; align-items: flex-end; gap: 4px; padding: 6px; }
 .pal-prev b i { flex: 1; border-radius: 3px; }
 .pal-prev b i:nth-child(1) { height: 70%; } .pal-prev b i:nth-child(2) { height: 45%; } .pal-prev b i:nth-child(3) { height: 85%; }
+
+/* metas do calendário */
+.goal { display: flex; gap: 10px; align-items: flex-start; padding: 10px 10px 10px 12px; margin: 6px 0; border: 1px solid var(--line); border-left: 4px solid var(--primary); border-radius: 10px; background: var(--card); }
+.goal input[type='checkbox'] { width: 17px; height: 17px; margin-top: 2px; accent-color: var(--ok); flex: none; }
+.goal.done { background: var(--ok-soft); opacity: 0.85; }
+.goal.late { background: var(--bad-soft); }
+.late-banner { display: flex; gap: 10px; align-items: center; background: var(--bad-soft); color: var(--ink); border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; }
+.late-banner svg { color: var(--bad); }
+.cal .day.rest { background: repeating-linear-gradient(135deg, var(--card), var(--card) 6px, var(--soft) 6px, var(--soft) 12px); }
+.cal .pill svg { vertical-align: -1px; }

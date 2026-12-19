@@ -56,6 +56,8 @@ export interface StudyLog extends Base {
   pages: number
   note: string
   reviewId?: ID
+  /** meta do calendário que este estudo cumpriu */
+  goalId?: ID
 }
 
 export type ReviewStatus = 'pendente' | 'feita' | 'ignorada'
@@ -92,11 +94,33 @@ export interface CalEvent extends Base {
   done?: boolean
 }
 
+export type GoalKind = 'estudo' | 'questoes' | 'revisao' | 'resumo' | 'especial'
+
+/** Meta com data no calendário (cronograma). Pode ser remarcada empurrando as seguintes. */
+export interface Goal extends Base {
+  date: string // YYYY-MM-DD
+  /** posição dentro do dia */
+  order: number
+  kind: GoalKind
+  title: string
+  subjectId: ID | null
+  topicId: ID | null
+  minutes: number
+  note: string
+  planId?: ID
+  done?: boolean
+  doneAt?: string
+}
+
 export interface Settings {
   updatedAt: number
   reviewIntervals: number[]
   weeklyGoalMin: number
   weeklyQuestionsGoal: number
+  /** limite de minutos de metas por dia usado ao remarcar (padrão 180) */
+  goalDayMin?: number
+  /** dias da semana sem estudo, 0 = domingo */
+  restDays?: number[]
 }
 
 export interface Data {
@@ -107,8 +131,9 @@ export interface Data {
   reviews: Record<ID, Review>
   cycles: Record<ID, Cycle>
   events: Record<ID, CalEvent>
+  goals: Record<ID, Goal>
   settings: Settings
 }
 
 export type Collection = Exclude<keyof Data, 'settings'>
-export const COLLECTIONS: Collection[] = ['subjects', 'topics', 'plans', 'logs', 'reviews', 'cycles', 'events']
+export const COLLECTIONS: Collection[] = ['subjects', 'topics', 'plans', 'logs', 'reviews', 'cycles', 'events', 'goals']

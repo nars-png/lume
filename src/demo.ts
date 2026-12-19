@@ -80,6 +80,18 @@ export function loadDemo() {
     planId: ufc, roundStart: addDays(today(), -4), roundStartTs: 0, rounds: 1,
     items: [port, adm, dadm, orc, adm, rm, port].map((sid) => ({ id: uid(), subjectId: sid, minutes: 60 })),
   })
+  // cronograma de metas: 2 matérias por dia (1h de estudo + 30min de questões), com dois dias atrasados
+  const pairs: [ID, ID][] = [[port, p3], [adm, a3], [dadm, d2], [orc, o1], [rm, r1], [proj, g1], [adm, a2], [port, p1]]
+  for (let day = -2, k = 0; day < 10; day++) {
+    const date = addDays(today(), day)
+    let order = 0
+    for (let j = 0; j < 2; j++, k++) {
+      const [sj, tp] = pairs[k % pairs.length]
+      const done = day < -1
+      useStore.getState().saveGoal({ date, order: order++, kind: 'estudo', subjectId: sj, topicId: tp, title: '', minutes: 60, note: '', planId: ufc, done })
+      useStore.getState().saveGoal({ date, order: order++, kind: 'questoes', subjectId: sj, topicId: tp, title: '', minutes: 30, note: 'Caderno do TEC', planId: ufc, done })
+    }
+  }
   useStore.getState().setUI({ activePlanId: 'all' })
 }
 
