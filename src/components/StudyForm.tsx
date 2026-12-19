@@ -5,7 +5,7 @@ import { useScope, useSubjectsInScope } from '../hooks'
 import { Modal } from './ui'
 import { TopicSelect } from './TopicSelect'
 import { Icon } from './Icon'
-import { today } from '../lib/date'
+import { fmtDate, today } from '../lib/date'
 import { plansWithTopic } from '../lib/tree'
 import type { StudyLog, StudyType } from '../types'
 import { planSubjectOf } from '../lib/stats'
@@ -43,6 +43,13 @@ export function StudyForm() {
   const [note, setNote] = useState(pre.note ?? '')
   const topicDone = topicId ? !!data.topics[topicId]?.done : false
   const [markDone, setMarkDone] = useState(false)
+  const pendingRev = topicId
+    ? live(data.reviews).filter((r) => r.topicId === topicId && r.status === 'pendente').sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1))
+    : []
+  const [sched, setSched] = useState<boolean | null>(null)
+  const schedOn = sched ?? (!pendingRev.length && type !== 'revisao')
+  const revCandidate = !pre.reviewId && type === 'revisao' ? pendingRev[0] : undefined
+  const [markRev, setMarkRev] = useState(true)
 
   // na visão "todos os planos" a disciplina vem do catálogo
   const subjList = scope.plan ? subjects : allSubjects
@@ -57,8 +64,8 @@ export function StudyForm() {
     if (!valid || !subjectId) return
     const realSubject = topicId ? data.topics[topicId]?.subjectId ?? subjectId : subjectId
     saveLog(
-      { id: pre.id, date, subjectId: realSubject, topicId, type, minutes, qRight: qr, qTotal: qt, pages: parseInt(pages) || 0, note, reviewId: pre.reviewId, goalId: pre.goalId },
-      { markDone }
+      { id: pre.id, date, subjectId: realSubject, topicId, type, minutes, qRight: qr, qTotal: qt, pages: parseInt(pages) || 0, note, reviewId: pre.reviewId ?? (revCandidate && markRev ? revCandidate.id : undefined), goalId: pre.goalId },
+      { markDone, reviews: pre.id || !topicId ? 'no' : schedOn ? 'yes' : 'no' }
     )
     notify(sharedWith.length > 1 ? `Estudo registrado. Contou para ${sharedWith.length} planos.` : 'Estudo registrado.')
     close()
@@ -147,13 +154,33 @@ export function StudyForm() {
         <span>Comentário</span>
         <textarea className="in" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Material usado, dúvidas, onde parou…" />
       </label>
-      {topicId && !topicDone && (
-        <label className="check">
-          <input type="checkbox" checked={markDone} onChange={(e) => setMarkDone(e.target.checked)} /> Marcar o tópico como concluído
-        </label>
-      )}
-      {topicId && type !== 'revisao' && !pre.id && (
-        <div className="xs muted">As revisões de {data.settings.reviewIntervals.join(', ')} dias são agendadas automaticamente no primeiro estudo do tópico.</div>
+      {topicId && (
+        <div className="form-box">
+          {topicDone ? (
+            <div className="small" style={{ color: 'var(--ok)' }}><Icon name="check" size={14} /> Tópico já concluído</div>
+          ) : (
+            <label className="check">
+              <input type="checkbox" checked={markDone} onChange={(e) => setMarkDone(e.target.checked)} /> Tópico concluído?
+            </label>
+          )}
+          {revCandidate && (
+            <label className="check">
+              <input type="checkbox" checked={markRev} onChange={(e) => setMarkRev(e.target.checked)} /> Marcar a revisão de {revCandidate.intervalDays} {revCandidate.intervalDays === 1 ? 'dia' : 'dias'} (vence {fmtDate(revCandidate.dueDate)}) como feita
+            </label>
+          )}
+          {!pre.id && (
+            <>
+              <label className="check">
+                <input type="checkbox" checked={schedOn} onChange={(e) => setSched(e.target.checked)} /> Programar revisões ({data.settings.reviewIntervals.join(', ')} dias a partir de {fmtDate(date)})
+              </label>
+              {pendingRev.length > 0 && (
+                <div className="xs muted">
+                  Este tópico já tem {pendingRev.length} {pendingRev.length === 1 ? 'revisão agendada' : 'revisões agendadas'} (próxima em {fmtDate(pendingRev[0].dueDate)}).{schedOn ? ' Elas serão refeitas a partir desta data.' : ''}
+                </div>
+              )}
+            </>
+          )}
+        </div>
       )}
     </Modal>
   )

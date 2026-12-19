@@ -1,3 +1,4 @@
+import { TodayPanel } from '../components/Goals'
 import { useState } from 'react'
 import { useScope } from '../hooks'
 import { useStore, live, uid } from '../store'
@@ -73,6 +74,7 @@ function PlanCycle({ plan }: { plan: Plan }) {
   const R = 60, C = 2 * Math.PI * R
   return (
     <div className="stack">
+      <TodayPanel maxReviews={3} />
       <div className="grid g-main">
         <div className="card">
           <div className="card-h">

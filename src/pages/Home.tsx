@@ -6,11 +6,9 @@ import { useStore, live } from '../store'
 import { Icon } from '../components/Icon'
 import { Bar, PctTag, Empty } from '../components/ui'
 import { addDays, diffDays, fmtDate, fmtMin, startOfWeek, today, WEEKDAYS, parseISO } from '../lib/date'
-import { effectiveReviews, editalProgress, reviewsInScope, scopedLogs, streak, totals, sumBy, planSubjectOf } from '../lib/stats'
+import { editalProgress, scopedLogs, streak, totals, sumBy, planSubjectOf } from '../lib/stats'
 import { cycleProgress } from './Cycle'
-import { ReviewItem } from './Reviews'
-import { GoalItem, goalsInScope } from '../components/Goals'
-import { byDateOrder, overdueGoals } from '../lib/goals'
+import { TodayPanel } from '../components/Goals'
 
 export default function Home() {
   const { data, scope } = useScope()
@@ -29,9 +27,6 @@ export default function Home() {
   const week = totals(weekLogs)
   const prevWeek = totals(logs.filter((l) => l.date >= addDays(wk, -7) && l.date < wk))
   const byDay = sumBy(logs, (l) => l.date, (l) => l.minutes)
-  const reviewsToday = effectiveReviews(reviewsInScope(data, scope), t)
-    .filter((r) => r.status === 'pendente' && r.dueDate <= t)
-    .sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1))
   const nextExam = [
     ...live(data.events).filter((e) => e.kind === 'prova'),
     ...live(data.plans).filter((p) => p.examDate && !p.archived).map((p) => ({ id: p.id, date: p.examDate!, title: p.name, planId: p.id })),
@@ -41,9 +36,6 @@ export default function Home() {
   const cycle = scope.plan ? live(data.cycles).find((c) => c.planId === scope.plan!.id) : undefined
   const cyc = cycle ? cycleProgress(data, scope, cycle) : null
   const goals = data.settings
-  const scopedGoals = goalsInScope(data, scope).sort(byDateOrder)
-  const goalsToday = scopedGoals.filter((g) => g.date === t)
-  const lateGoals = overdueGoals(scopedGoals, t)
 
   const weekChart = Array.from({ length: 7 }, (_, i) => {
     const d = addDays(wk, i)
@@ -109,21 +101,7 @@ export default function Home() {
 
       <div className="grid g-main">
         <div className="stack">
-          {(goalsToday.length > 0 || lateGoals.length > 0) && (
-            <div className="card">
-              <div className="card-h">
-                <span className="label">Metas de hoje · {goalsToday.filter((g) => g.done).length}/{goalsToday.length}</span>
-                <button className="btn sm ghost" onClick={() => go('calendario')}>Calendário <Icon name="right" size={14} /></button>
-              </div>
-              {lateGoals.length > 0 && (
-                <div className="late-banner">
-                  <span className="grow small"><b>{lateGoals.length} {lateGoals.length === 1 ? 'meta atrasada' : 'metas atrasadas'}.</b> Replaneje no calendário.</span>
-                  <button className="btn sm primary" onClick={() => go('calendario')}>Replanejar</button>
-                </div>
-              )}
-              {goalsToday.map((g) => <GoalItem key={g.id} g={g} />)}
-            </div>
-          )}
+          <TodayPanel />
           {cyc && cyc.next && (
             <div className="card">
               <div className="card-h">
@@ -140,18 +118,6 @@ export default function Home() {
               </div>
             </div>
           )}
-          <div className="card">
-            <div className="card-h">
-              <span className="label">Revisões de hoje</span>
-              <button className="btn sm ghost" onClick={() => go('revisoes')}>Todas <Icon name="right" size={14} /></button>
-            </div>
-            {reviewsToday.length ? (
-              reviewsToday.slice(0, 5).map((r) => <ReviewItem key={r.id} r={r} />)
-            ) : (
-              <div className="muted small">Nenhuma revisão pendente para hoje.</div>
-            )}
-            {reviewsToday.length > 5 && <div className="small muted mt">+ {reviewsToday.length - 5} revisões</div>}
-          </div>
           <div className="card">
             <div className="card-h">
               <span className="label">Estudo na semana</span>

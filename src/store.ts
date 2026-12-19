@@ -100,7 +100,8 @@ interface Actions {
   savePlan(p: Draft<Plan>): ID
   addTopicToPlan(planId: ID, subjectId: ID, topicId: ID): void
   removeTopicFromPlan(planId: ID, topicId: ID): void
-  saveLog(l: Draft<StudyLog>, opts?: { markDone?: boolean }): ID
+  /** reviews: auto = agenda só se o tópico não tem revisões pendentes; yes = agenda (refaz as pendentes); no = não agenda */
+  saveLog(l: Draft<StudyLog>, opts?: { markDone?: boolean; reviews?: 'auto' | 'yes' | 'no' }): ID
   scheduleReviews(topicId: ID, subjectId: ID, fromDate: string): void
   setReviewStatus(id: ID, status: Review['status']): void
   rescheduleReview(id: ID, date: string): void
@@ -231,9 +232,11 @@ export const useStore = create<Store>()(
               closeOlder(r)
             }
           }
-          if (isNew && l.topicId && l.type !== 'revisao') {
-            const hasPending = Object.values(get().reviews).some((r) => !r.deleted && r.topicId === l.topicId && r.status === 'pendente')
-            if (!hasPending) get().scheduleReviews(l.topicId, l.subjectId, l.date)
+          const rv = opts?.reviews ?? 'auto'
+          if (isNew && l.topicId && rv !== 'no' && (rv === 'yes' || l.type !== 'revisao')) {
+            const pending = Object.values(get().reviews).filter((r) => !r.deleted && r.topicId === l.topicId && r.status === 'pendente')
+            if (rv === 'yes') pending.forEach((r) => put('reviews', { ...r, deleted: true }))
+            if (rv === 'yes' || !pending.length) get().scheduleReviews(l.topicId, l.subjectId, l.date)
           }
           if (l.goalId) get().setGoalDone(l.goalId, true)
           if (opts?.markDone && l.topicId) get().toggleTopicDone(l.topicId, true)

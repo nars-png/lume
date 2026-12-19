@@ -299,3 +299,4 @@ textarea.in { resize: vertical; min-height: 70px; }
 .late-banner svg { color: var(--bad); }
 .cal .day.rest { background: repeating-linear-gradient(135deg, var(--card), var(--card) 6px, var(--soft) 6px, var(--soft) 12px); }
 .cal .pill svg { vertical-align: -1px; }
+.form-box { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--soft); }
