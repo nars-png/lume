@@ -11,6 +11,8 @@ interface UI {
   study: StudyPrefill | null
   openStudy(p?: StudyPrefill): void
   closeStudy(): void
+  statsTab: 'desempenho' | 'constancia'
+  setStatsTab(t: 'desempenho' | 'constancia'): void
   toast: string | null
   notify(msg: string): void
 }
@@ -27,6 +29,8 @@ export const useUI = create<UI>((set) => ({
   study: null,
   openStudy: (p) => set({ study: p ?? {} }),
   closeStudy: () => set({ study: null }),
+  statsTab: 'desempenho',
+  setStatsTab: (t) => set({ statsTab: t }),
   toast: null,
   notify(msg) {
     set({ toast: msg })

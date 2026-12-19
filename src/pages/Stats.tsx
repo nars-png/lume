@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react'
+import { useUI } from '../uiStore'
+import Consistency from './Consistency'
 import { BarChart, Bar as RBar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell, CartesianGrid } from 'recharts'
 import { useColors, useScope } from '../hooks'
 import { live } from '../store'
@@ -16,6 +18,20 @@ const PERIODS = [
 ]
 
 export default function Stats() {
+  const tab = useUI((s) => s.statsTab)
+  const setTab = useUI((s) => s.setStatsTab)
+  return (
+    <div className="stack">
+      <div className="tabs" style={{ alignSelf: 'flex-start' }}>
+        <button className={tab === 'desempenho' ? 'on' : ''} onClick={() => setTab('desempenho')}>Desempenho</button>
+        <button className={tab === 'constancia' ? 'on' : ''} onClick={() => setTab('constancia')}>Constância</button>
+      </div>
+      {tab === 'constancia' ? <Consistency /> : <Performance />}
+    </div>
+  )
+}
+
+function Performance() {
   const { data, scope } = useScope()
   const [period, setPeriod] = useState(30)
   const col = useColors()
