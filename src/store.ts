@@ -101,8 +101,8 @@ interface Actions {
   addTopicToPlan(planId: ID, subjectId: ID, topicId: ID): void
   removeTopicFromPlan(planId: ID, topicId: ID): void
   /** reviews: auto = agenda só se o tópico não tem revisões pendentes; yes = agenda (refaz as pendentes); no = não agenda */
-  saveLog(l: Draft<StudyLog>, opts?: { markDone?: boolean; reviews?: 'auto' | 'yes' | 'no' }): ID
-  scheduleReviews(topicId: ID, subjectId: ID, fromDate: string): void
+  saveLog(l: Draft<StudyLog>, opts?: { markDone?: boolean; reviews?: 'auto' | 'yes' | 'no'; intervals?: number[] }): ID
+  scheduleReviews(topicId: ID, subjectId: ID, fromDate: string, intervals?: number[]): void
   setReviewStatus(id: ID, status: Review['status']): void
   rescheduleReview(id: ID, date: string): void
   saveCycle(c: Draft<Cycle>): ID
@@ -236,14 +236,14 @@ export const useStore = create<Store>()(
           if (isNew && l.topicId && rv !== 'no' && (rv === 'yes' || l.type !== 'revisao')) {
             const pending = Object.values(get().reviews).filter((r) => !r.deleted && r.topicId === l.topicId && r.status === 'pendente')
             if (rv === 'yes') pending.forEach((r) => put('reviews', { ...r, deleted: true }))
-            if (rv === 'yes' || !pending.length) get().scheduleReviews(l.topicId, l.subjectId, l.date)
+            if (rv === 'yes' || !pending.length) get().scheduleReviews(l.topicId, l.subjectId, l.date, opts?.intervals)
           }
           if (l.goalId) get().setGoalDone(l.goalId, true)
           if (opts?.markDone && l.topicId) get().toggleTopicDone(l.topicId, true)
           return id
         },
-        scheduleReviews(topicId, subjectId, fromDate) {
-          for (const d of get().settings.reviewIntervals) {
+        scheduleReviews(topicId, subjectId, fromDate, intervals) {
+          for (const d of intervals ?? get().settings.reviewIntervals) {
             put('reviews', { id: uid(), updatedAt: now(), topicId, subjectId, intervalDays: d, sourceDate: fromDate, dueDate: addDays(fromDate, d), status: 'pendente' })
           }
         },
