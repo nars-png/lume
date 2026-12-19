@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { CalEvent, Collection, Cycle, Data, ID, Plan, Review, StudyLog, Subject, Topic } from './types'
+import type { CalEvent, Collection, Cycle, Data, Goal, ID, Plan, Review, Settings, StudyLog, Subject, Topic } from './types'
+import type { Changes } from './lib/goals'
 import { COLLECTIONS } from './types'
 import { addDays, today } from './lib/date'
 import type { PaletteId } from './themes'
@@ -21,6 +22,7 @@ export function emptyData(): Data {
     reviews: {},
     cycles: {},
     events: {},
+    goals: {},
     settings: { updatedAt: 0, reviewIntervals: DEFAULT_INTERVALS, weeklyGoalMin: 0, weeklyQuestionsGoal: 0 },
   }
 }
@@ -88,6 +90,7 @@ interface Actions {
   replaceData(d: Data): void
   setUI(p: Partial<UIState>): void
   setTimer(p: Partial<TimerState>): void
+  updateSettings(p: Partial<Settings>): void
 
   addSubject(name: string, color?: string): ID
   addTopic(subjectId: ID, parentId: ID | null, title: string): ID
@@ -103,6 +106,10 @@ interface Actions {
   rescheduleReview(id: ID, date: string): void
   saveCycle(c: Draft<Cycle>): ID
   saveEvent(e: Draft<CalEvent>): ID
+  saveGoal(g: Draft<Goal>): ID
+  setGoalDone(id: ID, done: boolean): void
+  /** aplica remarcações e devolve as datas antigas (para desfazer) */
+  applyGoalChanges(ch: Changes): Changes
   loadDemo(): void
 }
 
@@ -136,6 +143,9 @@ export const useStore = create<Store>()(
         },
         setUI(p) {
           setState(p)
+        },
+        updateSettings(p) {
+          setState((s) => ({ settings: { ...s.settings, ...p, updatedAt: now() } }))
         },
         setTimer(p) {
           setState((s) => ({ timer: { ...s.timer, ...p } }))
@@ -225,6 +235,7 @@ export const useStore = create<Store>()(
             const hasPending = Object.values(get().reviews).some((r) => !r.deleted && r.topicId === l.topicId && r.status === 'pendente')
             if (!hasPending) get().scheduleReviews(l.topicId, l.subjectId, l.date)
           }
+          if (l.goalId) get().setGoalDone(l.goalId, true)
           if (opts?.markDone && l.topicId) get().toggleTopicDone(l.topicId, true)
           return id
         },
@@ -252,6 +263,28 @@ export const useStore = create<Store>()(
           const id = e.id ?? uid()
           put('events', { ...(e as CalEvent), id })
           return id
+        },
+        saveGoal(g) {
+          const id = g.id ?? uid()
+          put('goals', { ...(g as Goal), id })
+          return id
+        },
+        setGoalDone(id, done) {
+          const g = get().goals[id]
+          if (g && !!g.done !== done) put('goals', { ...g, done, doneAt: done ? today() : undefined })
+        },
+        applyGoalChanges(ch) {
+          const goals = get().goals
+          const prev: Changes = {}
+          const next = { ...goals }
+          for (const [id, c] of Object.entries(ch)) {
+            const g = goals[id]
+            if (!g) continue
+            prev[id] = { date: g.date, order: g.order }
+            next[id] = { ...g, ...c, updatedAt: now() }
+          }
+          setState({ goals: next })
+          return prev
         },
         loadDemo() {
           import('./demo').then((m) => m.loadDemo())
@@ -295,7 +328,7 @@ export function live<T extends { deleted?: boolean }>(rec: Record<string, T>): T
 
 export function getData(): Data {
   const s = useStore.getState()
-  return { subjects: s.subjects, topics: s.topics, plans: s.plans, logs: s.logs, reviews: s.reviews, cycles: s.cycles, events: s.events, settings: s.settings }
+  return { subjects: s.subjects, topics: s.topics, plans: s.plans, logs: s.logs, reviews: s.reviews, cycles: s.cycles, events: s.events, goals: s.goals, settings: s.settings }
 }
 
 /** Mescla dois estados por entidade, vencendo a versão mais recente (usado na sincronização) */
