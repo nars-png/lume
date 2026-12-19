@@ -216,6 +216,23 @@ textarea.in { resize: vertical; min-height: 70px; }
 .fab-btn.run { background: var(--primary); color: var(--on-primary); }
 .timer-panel { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; width: 300px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2); display: flex; flex-direction: column; gap: 10px; }
 .clock { font-size: 2.2rem; font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; letter-spacing: 0.02em; }
+.timer-panel { width: 340px; }
+.timer-modes { flex-wrap: nowrap; }
+.timer-modes button, .timer-phases button { padding: 6px 10px; }
+.tabs button:disabled { opacity: 0.45; cursor: not-allowed; }
+.timer-phases { display: flex; justify-content: center; align-self: center; }
+.timer-status { text-align: center; font-size: 0.74rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--primary); margin-top: 4px; }
+.timer-status.break { color: var(--good, var(--primary)); }
+.timer-status.done { color: var(--accent-ink, var(--accent)); }
+.timer-bar { height: 6px; border-radius: 99px; background: var(--soft); overflow: hidden; }
+.timer-bar > div { height: 100%; background: var(--primary); border-radius: 99px; transition: width 0.5s linear; }
+.timer-panel .clock { font-size: 2.8rem; line-height: 1.1; }
+.timer-pick { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.timer-pick input.in.sm, .pomo-cfg input.in.sm { width: 76px; padding: 5px 8px; }
+.center { text-align: center; }
+.pomo-cfg { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; font-size: 0.86rem; }
+.pomo-cfg label:not(.check) { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.fab-pill.break { background: var(--accent); color: var(--on-accent); }
 .fab-pill { background: var(--primary); color: var(--on-primary); border-radius: 99px; padding: 6px 12px; font-variant-numeric: tabular-nums; font-weight: 700; font-size: 0.85rem; cursor: pointer; border: 0; }
 
 .ring { width: 140px; height: 140px; }
