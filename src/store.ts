@@ -5,7 +5,7 @@ import type { CalEvent, Collection, Cycle, Data, Goal, ID, Plan, Review, Setting
 import type { Changes } from './lib/goals'
 import { COLLECTIONS } from './types'
 import { addDays, today } from './lib/date'
-import type { PaletteId } from './themes'
+import { normPalette, type PaletteId } from './themes'
 import { DEFAULT_SOUNDS, type SoundSettings } from './lib/sounds'
 
 export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36))
@@ -316,7 +316,7 @@ export const useStore = create<Store>()(
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<Store>
         const t = (p.timer ?? {}) as Partial<TimerState>
-        return { ...current, ...p, timer: { ...DEFAULT_TIMER, ...t, pomo: { ...DEFAULT_TIMER.pomo, ...t.pomo }, sounds: { ...DEFAULT_SOUNDS, ...t.sounds } } }
+        return { ...current, ...p, palette: normPalette(p.palette ?? current.palette), timer: { ...DEFAULT_TIMER, ...t, pomo: { ...DEFAULT_TIMER.pomo, ...t.pomo }, sounds: { ...DEFAULT_SOUNDS, ...t.sounds } } }
       },
     }
   )

@@ -13,7 +13,7 @@ export default defineConfig(({ mode }) => ({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'favicon.ico', 'favicon-32.png', 'apple-touch-icon.png'],
       // push-sw.js recebe as notificações (metas e revisões do dia) mesmo com o app fechado
-      workbox: { importScripts: ['push-sw.js'] },
+      workbox: { importScripts: ['push-sw.js'], globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'] },
       manifest: {
         name: 'Lume — planejamento de estudos',
         short_name: 'Lume',
