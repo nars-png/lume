@@ -5,6 +5,7 @@ import type { Changes } from './lib/goals'
 import { COLLECTIONS } from './types'
 import { addDays, today } from './lib/date'
 import type { PaletteId } from './themes'
+import { DEFAULT_SOUNDS, type SoundSettings } from './lib/sounds'
 
 export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36))
 const now = () => Date.now()
@@ -59,6 +60,8 @@ export interface TimerState {
   /** tempo de estudo já concluído nas sessões anteriores do pomodoro */
   studiedMs: number
   pomo: PomoSettings
+  /** sons de alarme (por aparelho) */
+  sounds: SoundSettings
 }
 
 export const DEFAULT_TIMER: TimerState = {
@@ -74,6 +77,7 @@ export const DEFAULT_TIMER: TimerState = {
   session: 1,
   studiedMs: 0,
   pomo: { focusMin: 25, shortMin: 5, longMin: 15, rounds: 4, autoStart: false },
+  sounds: DEFAULT_SOUNDS,
 }
 
 export interface UIState {
@@ -306,7 +310,7 @@ export const useStore = create<Store>()(
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<Store>
         const t = (p.timer ?? {}) as Partial<TimerState>
-        return { ...current, ...p, timer: { ...DEFAULT_TIMER, ...t, pomo: { ...DEFAULT_TIMER.pomo, ...t.pomo } } }
+        return { ...current, ...p, timer: { ...DEFAULT_TIMER, ...t, pomo: { ...DEFAULT_TIMER.pomo, ...t.pomo }, sounds: { ...DEFAULT_SOUNDS, ...t.sounds } } }
       },
     }
   )

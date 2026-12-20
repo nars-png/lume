@@ -8,6 +8,7 @@ import { TopicSelect } from './TopicSelect'
 import { fmtClock } from '../lib/date'
 import { elapsedOf, nextPhase, phaseMs } from '../lib/timer'
 import { showNow } from '../lib/push'
+import { alarm, playSound, unlockAudio, SOUNDS, SOUND_EVENTS, type SoundEvent, type SoundId, type SoundSettings } from '../lib/sounds'
 
 const MODES: { id: TimerMode; label: string }[] = [
   { id: 'cronometro', label: 'Cronômetro' },
@@ -21,40 +22,6 @@ const PHASES: { id: PomoPhase; label: string }[] = [
 ]
 const PRESETS = [15, 25, 45, 60]
 
-let audio: AudioContext | null = null
-function unlockAudio() {
-  try {
-    audio ??= new AudioContext()
-    if (audio.state === 'suspended') audio.resume()
-  } catch {
-    /* sem som */
-  }
-}
-function chime() {
-  try {
-    unlockAudio()
-    if (!audio) return
-    const t0 = audio.currentTime
-    ;[0, 0.25, 0.5].forEach((d, i) => {
-      const o = audio!.createOscillator()
-      const g = audio!.createGain()
-      o.frequency.value = [660, 880, 990][i]
-      g.gain.setValueAtTime(0.0001, t0 + d)
-      g.gain.exponentialRampToValueAtTime(0.25, t0 + d + 0.02)
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.6)
-      o.connect(g).connect(audio!.destination)
-      o.start(t0 + d)
-      o.stop(t0 + d + 0.65)
-    })
-  } catch {
-    /* sem som */
-  }
-  try {
-    navigator.vibrate?.([200, 100, 200])
-  } catch {
-    /* sem vibração */
-  }
-}
 function systemNotify(msg: string) {
   // pelo service worker: no Android o `new Notification()` não funciona
   if (document.hidden) showNow({ title: 'Lume', body: msg, tag: 'lume-timer' }).catch(() => {})
@@ -76,6 +43,7 @@ export function Timer() {
   const subjects = useSubjectsInScope()
   const [open, setOpen] = useState(false)
   const [showCfg, setShowCfg] = useState(false)
+  const [showSound, setShowSound] = useState(false)
   const [, tick] = useState(0)
 
   useEffect(() => {
@@ -97,8 +65,8 @@ export function Timer() {
   useEffect(() => {
     if (!countdown || !timer.running || !timer.startedAt || elapsedMs < total) return
     const endAt = timer.startedAt + (total - timer.accumulatedMs)
-    chime()
     if (timer.mode === 'timer') {
+      alarm('fim', timer.sounds)
       setTimer({ running: false, startedAt: null, accumulatedMs: total, finished: true })
       notify('Tempo esgotado! Salve o estudo quando quiser.')
       systemNotify('Tempo esgotado!')
@@ -106,6 +74,7 @@ export function Timer() {
       return
     }
     const next = nextPhase(timer, total, timer.pomo.autoStart ? endAt : null)
+    alarm(next.phase === 'estudo' ? 'estudo' : 'pausa', timer.sounds)
     setTimer(next)
     const msg = timer.phase === 'estudo' ? (next.phase === 'longa' ? 'Sessão concluída! Hora da pausa longa.' : 'Sessão concluída! Hora de uma pausa curta.') : 'Fim da pausa. Bora estudar!'
     notify(msg)
@@ -247,13 +216,18 @@ export function Timer() {
             ) : (
               <span />
             )}
-            {timer.mode === 'pomodoro' && (
-              <div className="row">
-                <button className="btn ghost sm" onClick={skip}><Icon name="right" size={14} /> Pular sessão</button>
-                <button className="btn ghost sm icon" onClick={() => setShowCfg(!showCfg)} aria-label="Ajustes do pomodoro"><Icon name="settings" size={15} /></button>
-              </div>
-            )}
+            <div className="row">
+              {timer.mode === 'pomodoro' && <button className="btn ghost sm" onClick={skip}><Icon name="right" size={14} /> Pular sessão</button>}
+              {countdown && (
+                <button className={'btn ghost sm icon' + (showSound ? ' on' : '')} onClick={() => { unlockAudio(); setShowSound(!showSound); setShowCfg(false) }} aria-label="Sons do alarme" title="Sons do alarme">
+                  <Icon name={timer.sounds.volume > 0 ? 'volume' : 'mute'} size={15} />
+                </button>
+              )}
+              {timer.mode === 'pomodoro' && <button className="btn ghost sm icon" onClick={() => { setShowCfg(!showCfg); setShowSound(false) }} aria-label="Ajustes do pomodoro"><Icon name="settings" size={15} /></button>}
+            </div>
           </div>
+
+          {countdown && showSound && <SoundCfg s={timer.sounds} events={timer.mode === 'timer' ? ['fim'] : ['pausa', 'estudo']} onChange={(p) => setTimer({ sounds: { ...timer.sounds, ...p } })} />}
 
           {timer.mode === 'pomodoro' && showCfg && (
             <div className="pomo-cfg">
@@ -279,6 +253,33 @@ export function Timer() {
           <Icon name="timer" size={26} />
         </button>
       </div>
+    </div>
+  )
+}
+
+function SoundCfg({ s, events, onChange }: { s: SoundSettings; events: SoundEvent[]; onChange: (p: Partial<SoundSettings>) => void }) {
+  return (
+    <div className="pomo-cfg">
+      {SOUND_EVENTS.filter((e) => events.includes(e.id)).map((e) => (
+        <label key={e.id}>
+          {e.label}
+          <span className="row" style={{ gap: 4 }}>
+            <select className="in sm" value={s[e.id]} onChange={(ev) => { const id = ev.target.value as SoundId; onChange({ [e.id]: id }); playSound(id, s.volume) }}>
+              {SOUNDS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+            </select>
+            <button type="button" className="btn ghost sm icon" disabled={s[e.id] === 'nenhum'} onClick={() => playSound(s[e.id], s.volume)} aria-label="Ouvir"><Icon name="play" size={13} /></button>
+          </span>
+        </label>
+      ))}
+      <label>
+        Volume
+        <input type="range" min={0} max={1} step={0.05} value={s.volume} onChange={(e) => onChange({ volume: Number(e.target.value) })} onPointerUp={() => playSound(s[events[0]] === 'nenhum' ? 'sino' : s[events[0]], s.volume)} />
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={s.vibrar} onChange={(e) => onChange({ vibrar: e.target.checked })} />
+        Vibrar no celular
+      </label>
+      <div className="xs muted">No celular, o alarme toca se o Lume estiver aberto na tela. Com a tela apagada, o aviso aparece quando você voltar ao app.</div>
     </div>
   )
 }
