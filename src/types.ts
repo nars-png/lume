@@ -147,6 +147,8 @@ export interface Settings {
   goalDayMin?: number
   /** dias da semana sem estudo, 0 = domingo */
   restDays?: number[]
+  /** correções pontuais de dados já aplicadas (ver src/lib/fixes.ts) */
+  fixes?: string[]
 }
 
 export interface Data {

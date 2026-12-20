@@ -62,3 +62,4 @@ export function plansWithTopic(data: Data, topicId: ID): string[] {
     .filter((p) => !p.archived && p.subjects.some((ps) => chain.some((t) => ps.topicIds.includes(t))))
     .map((p) => p.name)
 }
+

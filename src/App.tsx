@@ -7,7 +7,8 @@ import { Icon, Logo } from './components/Icon'
 import { StudyForm } from './components/StudyForm'
 import { Timer } from './components/Timer'
 import { ReminderAlarms } from './components/Reminders'
-import { useSyncStatus } from './lib/sync'
+import { useSync, useSyncStatus } from './lib/sync'
+import { GRAMATICA_FIX, gramaticaFix } from './lib/fixes'
 import Home from './pages/Home'
 import Plans from './pages/Plans'
 import Edital from './pages/Edital'
@@ -70,6 +71,18 @@ export default function App() {
   useEffect(() => {
     if (activePlanId !== 'all' && (!data.plans[activePlanId] || data.plans[activePlanId].deleted)) setUI({ activePlanId: 'all' })
   }, [activePlanId, data.plans, setUI])
+
+  // correção pontual dos subtópicos de gramática: só depois de baixar os dados da nuvem
+  const syncState = useSync()
+  useEffect(() => {
+    const ready = syncState.status === 'off' || syncState.status === 'signed-out' || !!syncState.lastSync
+    if (!ready || data.settings.fixes?.includes(GRAMATICA_FIX)) return
+    const m = gramaticaFix(data)
+    if (!m) return
+    const st = useStore.getState()
+    st.moveTopic(m)
+    st.updateSettings({ fixes: [...(data.settings.fixes ?? []), GRAMATICA_FIX] })
+  }, [data, syncState.status, syncState.lastSync])
 
   const navBtn = (n: (typeof NAV)[number]): ReactNode => (
     <button key={n.p} className={page === n.p ? 'on' : ''} onClick={() => go(n.p)}>

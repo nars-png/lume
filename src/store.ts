@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { applyMove, type Move } from './lib/move'
 import { persist } from 'zustand/middleware'
 import type { CalEvent, Collection, Cycle, Data, Goal, ID, Plan, Review, Settings, StudyLog, Subject, Topic } from './types'
 import type { Changes } from './lib/goals'
@@ -105,6 +106,8 @@ interface Actions {
   savePlan(p: Draft<Plan>): ID
   addTopicToPlan(planId: ID, subjectId: ID, topicId: ID): void
   removeTopicFromPlan(planId: ID, topicId: ID): void
+  /** muda o pai e a ordem de um tópico (preserva estudos, revisões e conclusão) */
+  moveTopic(m: Move): void
   /** reviews: auto = agenda só se o tópico não tem revisões pendentes; yes = agenda (refaz as pendentes); no = não agenda */
   saveLog(l: Draft<StudyLog>, opts?: { markDone?: boolean; reviews?: 'auto' | 'yes' | 'no'; intervals?: number[] }): ID
   scheduleReviews(topicId: ID, subjectId: ID, fromDate: string, intervals?: number[]): void
@@ -218,6 +221,9 @@ export const useStore = create<Store>()(
           if (!subjects.some((ps) => ps.subjectId === subjectId)) subjects = [...subjects, { subjectId, topicIds: [], weight: 0, knowledge: 3 }]
           subjects = subjects.map((ps) => (ps.subjectId === subjectId && !ps.topicIds.includes(topicId) ? { ...ps, topicIds: [...ps.topicIds, topicId] } : ps))
           put('plans', { ...p, subjects })
+        },
+        moveTopic(m) {
+          applyMove(get().topics, m).forEach((t) => put('topics', t))
         },
         removeTopicFromPlan(planId, topicId) {
           const p = get().plans[planId]
