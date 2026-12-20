@@ -147,6 +147,10 @@ export interface Settings {
   goalDayMin?: number
   /** dias da semana sem estudo, 0 = domingo */
   restDays?: number[]
+  /** correções pontuais de dados já aplicadas (ver src/lib/fixes.ts) */
+  fixes?: string[]
+  /** desempenho mínimo desejado nas questões (%), usado no filtro do edital (padrão 70) */
+  minScore?: number
 }
 
 export interface Data {

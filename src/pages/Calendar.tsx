@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useScope } from '../hooks'
 import { useStore, live } from '../store'
 import { useUI } from '../uiStore'
@@ -13,10 +13,9 @@ import { GoalForm, GoalItem, GoalRoutine, RescheduleModal, goalsInScope } from '
 import { ReminderForm, ReminderRow } from '../components/Reminders'
 import { byDateOrder, overdueGoals, rulesOf, type Changes } from '../lib/goals'
 import { byWhen } from '../lib/reminders'
-import { daySlots, hm, logEnd } from '../lib/agenda'
+import { hm, logEnd } from '../lib/agenda'
 
 type View = 'mes' | 'semana' | 'dia'
-const HOUR = 44
 const FULL_DAYS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado']
 
 interface DayInfo {
@@ -30,6 +29,7 @@ export default function CalendarPage() {
   const { data, scope } = useScope()
   const st = useStore()
   const openStudy = useUI((s) => s.openStudy)
+  const openHistoryDay = useUI((s) => s.openHistoryDay)
   const t = today()
   const [view, setView] = useState<View>(() => (localStorage.getItem('lume-cal-view') as View) || 'mes')
   const [sel, setSel] = useState(t)
@@ -145,7 +145,7 @@ export default function CalendarPage() {
         {!i.goals.length && <div className="small muted" style={{ marginBottom: 8 }}>Nenhuma meta neste dia.</div>}
 
         <div className="label mt">Estudado{studied > 0 && ` · ${fmtMin(studied)}`}</div>
-        {i.logs.map((l) => <LogRow key={l.id} l={l} data={data} scope={scope} />)}
+        {i.logs.map((l) => <LogRow key={l.id} l={l} data={data} scope={scope} onOpen={() => openHistoryDay(d)} />)}
         {!i.logs.length && <div className="small muted">Nenhum estudo registrado.</div>}
 
         {i.reviews.length > 0 && <div className="label mt">Revisões</div>}
@@ -160,13 +160,13 @@ export default function CalendarPage() {
         {toolbar}
         {banner}
         {view === 'mes' && (
-          <MonthGrid month={month} sel={sel} t={t} restDays={rules.restDays} onPick={setSel} onOpen={openDay} minByDay={minByDay} info={info} />
+          <MonthGrid month={month} sel={sel} t={t} restDays={rules.restDays} onPick={setSel} onOpen={openDay} openHistory={openHistoryDay} minByDay={minByDay} info={info} />
         )}
         {view === 'semana' && (
-          <TimeGrid days={Array.from({ length: 7 }, (_, i) => addDays(wk, i))} t={t} info={info} data={data} scope={scope} onHeader={openDay} onEvent={(e) => setRemForm({ event: e, date: e.date })} onNew={(d, time) => setRemForm({ date: d, event: time ? ({ date: d, time } as CalEvent) : undefined })} />
+          <BlockView days={Array.from({ length: 7 }, (_, i) => addDays(wk, i))} t={t} info={info} data={data} scope={scope} onHeader={openDay} onDay={setSel} openHistory={openHistoryDay} onEvent={(e) => setRemForm({ event: e, date: e.date })} />
         )}
         {view === 'dia' && (
-          <TimeGrid days={[sel]} t={t} info={info} data={data} scope={scope} onEvent={(e) => setRemForm({ event: e, date: e.date })} onNew={(d, time) => setRemForm({ date: d, event: time ? ({ date: d, time } as CalEvent) : undefined })} />
+          <BlockView days={[sel]} t={t} info={info} data={data} scope={scope} onDay={setSel} openHistory={openHistoryDay} onEvent={(e) => setRemForm({ event: e, date: e.date })} />
         )}
         <Legend />
       </div>
@@ -199,11 +199,11 @@ function Legend() {
   )
 }
 
-function LogRow({ l, data, scope }: { l: StudyLog; data: Data; scope: Scope }) {
+function LogRow({ l, data, scope, onOpen }: { l: StudyLog; data: Data; scope: Scope; onOpen: () => void }) {
   const s = data.subjects[planSubjectOf(data, scope, l)]
   const end = logEnd(l)
   return (
-    <div className="list-item small">
+    <div className="list-item small clickable" onClick={onOpen} title="Ver no Histórico">
       <span className="dot" style={{ background: s?.color }} />
       <div className="grow" style={{ minWidth: 0 }}>
         <div>{s?.name}{l.topicId && <span className="muted"> · {data.topics[l.topicId]?.title}</span>}</div>
@@ -214,11 +214,12 @@ function LogRow({ l, data, scope }: { l: StudyLog; data: Data; scope: Scope }) {
         </div>
       </div>
       <b>{fmtMin(l.minutes)}</b>
+      <Icon name="right" size={14} />
     </div>
   )
 }
 
-function MonthGrid({ month, sel, t, restDays, onPick, onOpen, minByDay, info }: { month: string; sel: string; t: string; restDays: number[]; onPick: (d: string) => void; onOpen: (d: string) => void; minByDay: Record<string, number>; info: (d: string) => DayInfo }) {
+function MonthGrid({ month, sel, t, restDays, onPick, onOpen, openHistory, minByDay, info }: { month: string; sel: string; t: string; restDays: number[]; onPick: (d: string) => void; onOpen: (d: string) => void; openHistory: (d: string) => void; minByDay: Record<string, number>; info: (d: string) => DayInfo }) {
   const first = parseISO(month + '-01')
   const gridStart = addDays(toISO(first), -first.getDay())
   const days = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i))
@@ -233,7 +234,7 @@ function MonthGrid({ month, sel, t, restDays, onPick, onOpen, minByDay, info }: 
         return (
           <div key={d} className={'day' + (d.slice(0, 7) !== month ? ' out' : '') + (d === t ? ' today' : '') + (d === sel ? ' sel' : '') + (restDays.includes(parseISO(d).getDay()) ? ' rest' : '')} onClick={() => onPick(d)} onDoubleClick={() => onOpen(d)}>
             <span className="d">{parseISO(d).getDate()}{m > 0 && <span className="studied" title={`Estudou ${fmtMin(m)}`}><Icon name="check" size={11} /></span>}</span>
-            {m > 0 && <span className="pill" style={{ background: 'var(--primary-soft)', color: 'var(--primary)' }}>{fmtMin(m)}</span>}
+            {m > 0 && <span className="pill link" title="Ver no Histórico" onClick={(e) => { e.stopPropagation(); openHistory(d) }} style={{ background: 'var(--primary-soft)', color: 'var(--primary)' }}>{fmtMin(m)}</span>}
             {i.goals.length > 0 && <span className="pill" style={gLate ? { background: 'var(--bad-soft)', color: 'var(--bad)' } : gDone === i.goals.length ? { background: 'var(--ok-soft)', color: 'var(--ok)' } : { background: 'var(--soft)' }}><Icon name="target" size={10} /> {gDone}/{i.goals.length}</span>}
             {i.reviews.length > 0 && <span className="pill" style={{ background: 'var(--soft)' }}>{i.reviews.length} rev.</span>}
             {i.events.map((e) => (
@@ -253,95 +254,48 @@ function MonthGrid({ month, sel, t, restDays, onPick, onOpen, minByDay, info }: 
   )
 }
 
-function TimeGrid({ days, t, info, data, scope, onHeader, onEvent, onNew }: { days: string[]; t: string; info: (d: string) => DayInfo; data: Data; scope: Scope; onHeader?: (d: string) => void; onEvent: (e: CalEvent) => void; onNew: (d: string, time?: string) => void }) {
-  const scroller = useRef<HTMLDivElement>(null)
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 60000)
-    return () => clearInterval(id)
-  }, [])
-  const infos = days.map((d) => ({ d, i: info(d) }))
-  const slots = infos.map(({ i }) => daySlots(i.logs, i.events))
-  const firstMin = Math.min(7 * 60, ...slots.flat().map((s) => s.start))
-  useEffect(() => {
-    if (scroller.current) scroller.current.scrollTop = Math.max(0, (firstMin / 60) * HOUR - 8)
-  }, [days.join(), firstMin])
-  const cols = `52px repeat(${days.length}, minmax(${days.length > 1 ? 110 : 0}px, 1fr))`
-  const nowMin = now.getHours() * 60 + now.getMinutes()
-
+function BlockView({ days, t, info, data, scope, onHeader, onEvent, onDay, openHistory }: { days: string[]; t: string; info: (d: string) => DayInfo; data: Data; scope: Scope; onHeader?: (d: string) => void; onEvent: (e: CalEvent) => void; onDay: (d: string) => void; openHistory: (d: string) => void }) {
+  const single = days.length === 1
   return (
-    <div className="tg">
-      <div className="tg-inner">
-        <div className="tg-head" style={{ gridTemplateColumns: cols }}>
-          <span />
-          {infos.map(({ d, i }) => {
-            const m = i.logs.reduce((a, l) => a + l.minutes, 0)
-            return (
-              <button key={d} className={'tg-dh' + (d === t ? ' today' : '')} onClick={() => onHeader?.(d)} disabled={!onHeader}>
-                <b>{days.length > 1 ? `${weekday(d)} ${fmtDate(d)}` : FULL_DAYS[parseISO(d).getDay()]}</b>
-                {m > 0 && <span className="xs"><Icon name="check" size={11} /> {fmtMin(m)}</span>}
+    <div className={'wk' + (single ? ' single' : '')} style={{ gridTemplateColumns: single ? '1fr' : undefined }}>
+      {days.map((d) => {
+        const i = info(d)
+        const m = i.logs.reduce((a, l) => a + l.minutes, 0)
+        const q = i.logs.reduce((a, l) => ({ r: a.r + l.qRight, t: a.t + l.qTotal }), { r: 0, t: 0 })
+        const gDone = i.goals.filter((g) => g.done).length
+        const empty = !i.logs.length && !i.events.length && !i.goals.length && !i.reviews.length
+        return (
+          <div key={d} className={'wk-day' + (d === t ? ' today' : '')} onClick={() => onDay(d)}>
+            <button className="wk-h" onClick={(e) => { if (onHeader) { e.stopPropagation(); onHeader(d) } }} disabled={!onHeader} title={onHeader ? 'Abrir o dia' : undefined}>
+              <b>{single ? FULL_DAYS[parseISO(d).getDay()] : weekday(d)} {fmtDate(d)}</b>
+              {m > 0 && <span className="xs wk-ok"><Icon name="check" size={11} /> {fmtMin(m)}{q.t > 0 && ` · ${q.r}/${q.t}`}</span>}
+            </button>
+            {i.events.map((e) => (
+              <button key={e.id} className={'blk ' + (e.kind === 'prova' ? 'exam' : 'rem') + (e.done ? ' done' : '')} onClick={(ev) => { ev.stopPropagation(); if (!e.id.startsWith('plan-')) onEvent(e) }}>
+                <span className="blk-t">{e.time ? <b>{e.time}</b> : <b>dia inteiro</b>} {e.notify && e.time && <Icon name="bell" size={11} />}</span>
+                <span>{e.kind === 'prova' ? 'Prova: ' : ''}{e.title}</span>
+                {single && e.note && <span className="xs muted">{e.note}</span>}
               </button>
-            )
-          })}
-        </div>
-        <div className="tg-allday" style={{ gridTemplateColumns: cols }}>
-          <span className="xs muted tg-hl">dia inteiro</span>
-          {infos.map(({ d, i }) => {
-            const untimedEv = i.events.filter((e) => !e.time)
-            const untimedLogs = i.logs.filter((l) => logEnd(l) == null)
-            const gDone = i.goals.filter((g) => g.done).length
-            return (
-              <div key={d} className={'tg-ad' + (d === t ? ' today' : '')}>
-                {untimedEv.map((e) => (
-                  <button key={e.id} className={'tg-chip ' + (e.kind === 'prova' ? 'exam' : 'rem') + (e.done ? ' done' : '')} onClick={() => !e.id.startsWith('plan-') && onEvent(e)}>
-                    {e.kind === 'prova' ? 'Prova: ' : ''}{e.title}
-                  </button>
-                ))}
-                {i.goals.length > 0 && <span className={'tg-chip goal' + (gDone === i.goals.length ? ' ok' : d < t ? ' late' : '')}><Icon name="target" size={10} /> {gDone}/{i.goals.length} metas</span>}
-                {i.reviews.length > 0 && <span className="tg-chip">{i.reviews.length} rev.</span>}
-                {untimedLogs.length > 0 && <span className="tg-chip study" title="Estudos registrados sem horário (registros antigos ou feitos em outro dia)">{fmtMin(untimedLogs.reduce((a, l) => a + l.minutes, 0))} sem horário</span>}
-              </div>
-            )
-          })}
-        </div>
-        <div className="tg-body" ref={scroller}>
-          <div className="tg-grid" style={{ gridTemplateColumns: cols, height: 24 * HOUR }}>
-            <div className="tg-hours">
-              {Array.from({ length: 24 }, (_, h) => <span key={h} style={{ top: h * HOUR }}>{String(h).padStart(2, '0')}</span>)}
-            </div>
-            {infos.map(({ d }, ci) => (
-              <div key={d} className={'tg-col' + (d === t ? ' today' : '')} onDoubleClick={(ev) => {
-                const y = ev.clientY - (ev.currentTarget as HTMLElement).getBoundingClientRect().top
-                const m = Math.floor((y / HOUR) * 2) * 30
-                onNew(d, hm(Math.min(m, 1410)))
-              }}>
-                {d === t && <i className="tg-now" style={{ top: (nowMin / 60) * HOUR }} />}
-                {slots[ci].map((s) => {
-                  const style = { top: (s.start / 60) * HOUR, height: ((s.end - s.start) / 60) * HOUR - 2, left: `calc(${(100 * s.lane) / s.lanes}% + 2px)`, width: `calc(${100 / s.lanes}% - 4px)` }
-                  if (s.item.event) {
-                    const e = s.item.event
-                    return (
-                      <button key={e.id} className={'tg-item ' + (e.kind === 'prova' ? 'exam' : 'rem') + (e.done ? ' done' : '')} style={style} onClick={() => !e.id.startsWith('plan-') && onEvent(e)} title={`${e.time} · ${e.title}`}>
-                        <b>{e.time}</b> {e.notify && <Icon name="bell" size={10} />} {e.title}
-                      </button>
-                    )
-                  }
-                  const l = s.item.log!
-                  const subj = data.subjects[planSubjectOf(data, scope, l)]
-                  const topic = l.topicId ? data.topics[l.topicId]?.title : ''
-                  return (
-                    <div key={l.id} className={'tg-item study' + (s.end - s.start >= 50 ? ' tall' : '')} style={{ ...style, borderLeftColor: subj?.color }} title={`${hm(s.start)}–${hm(s.end)} · ${subj?.name ?? ''}${topic ? ' · ' + topic : ''} · ${fmtMin(l.minutes)} (registrado às ${hm(s.end)})`}>
-                      <b>{hm(s.start)}–{hm(s.end)}</b> {subj?.name}{topic && <span className="muted"> · {topic}</span>}
-                      <span className="muted"> · {TYPE_LABEL[l.type]}{l.qTotal > 0 && ` · ${l.qRight}/${l.qTotal}`}</span>
-                    </div>
-                  )
-                })}
-              </div>
             ))}
+            {i.logs.map((l) => {
+              const subj = data.subjects[planSubjectOf(data, scope, l)]
+              const topic = l.topicId ? data.topics[l.topicId]?.title : ''
+              const end = logEnd(l)
+              return (
+                <button key={l.id} className="blk study" style={{ borderLeftColor: subj?.color }} title="Ver no Histórico" onClick={(ev) => { ev.stopPropagation(); openHistory(d) }}>
+                  <span className="blk-t"><b>{fmtMin(l.minutes)}</b> · {TYPE_LABEL[l.type]}{l.qTotal > 0 && ` · ${l.qRight}/${l.qTotal}`}{end != null && <span className="muted"> · às {hm(end)}</span>}</span>
+                  <span className="blk-s">{subj?.name}</span>
+                  {topic && <span className="xs muted blk-x">{topic}</span>}
+                  {single && l.note && <span className="xs muted">“{l.note}”</span>}
+                </button>
+              )
+            })}
+            {i.goals.length > 0 && <span className={'tg-chip goal' + (gDone === i.goals.length ? ' ok' : d < t ? ' late' : '')}><Icon name="target" size={10} /> {gDone}/{i.goals.length} metas</span>}
+            {i.reviews.length > 0 && <span className="tg-chip">{i.reviews.length} {i.reviews.length === 1 ? 'revisão' : 'revisões'}</span>}
+            {empty && <span className="xs muted wk-empty">—</span>}
           </div>
-        </div>
-      </div>
-      <div className="xs muted" style={{ marginTop: 6 }}>Os estudos aparecem no horário em que foram registrados (terminando na hora do registro). Dois cliques num horário criam um lembrete.</div>
+        )
+      })}
     </div>
   )
 }

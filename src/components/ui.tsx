@@ -59,3 +59,29 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
     </div>
   )
 }
+
+/** Acertos/total com balão de detalhes ao passar o mouse (ou tocar) e coroa de domínio acima de 90%. */
+export function QStat({ right, total, compact }: { right: number; total: number; compact?: boolean }) {
+  if (!total) return <span className="muted">—</span>
+  const pct = Math.round((100 * right) / total)
+  const exact = (100 * right) / total
+  const master = exact > 90
+  return (
+    <span className="qstat" tabIndex={0}>
+      {!compact && <span className="qn">{right}/{total}</span>} <PctTag pct={pct} />
+      {master && (
+        <span className="crown" aria-label="Domínio">
+          <Icon name="crown" size={13} />
+          <span className="tip tip-sm">Domínio: acima de 90% de acerto</span>
+        </span>
+      )}
+      <span className="tip">
+        <span className="ok-t">Acertos</span><b>{right}</b>
+        <span className="bad-t">Erros</span><b>{total - right}</b>
+        <span className="sep" />
+        <span>Total</span><b>{total}</b>
+        <span>Aproveitamento</span><b>{pct}%</b>
+      </span>
+    </span>
+  )
+}

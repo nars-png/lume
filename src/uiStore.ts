@@ -15,6 +15,9 @@ interface UI {
   setStatsTab(t: 'desempenho' | 'constancia'): void
   toast: string | null
   notify(msg: string): void
+  /** dia aberto no Histórico (vindo do calendário); null = todos */
+  historyDay: string | null
+  openHistoryDay(d: string | null): void
 }
 
 const initial = (location.hash.replace('#', '') || 'inicio') as Page
@@ -31,6 +34,11 @@ export const useUI = create<UI>((set) => ({
   closeStudy: () => set({ study: null }),
   statsTab: 'desempenho',
   setStatsTab: (t) => set({ statsTab: t }),
+  historyDay: null,
+  openHistoryDay(d) {
+    set({ historyDay: d })
+    if (d) useUI.getState().go('historico')
+  },
   toast: null,
   notify(msg) {
     set({ toast: msg })

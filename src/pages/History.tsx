@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useScope } from '../hooks'
 import { useStore, live } from '../store'
 import { useUI } from '../uiStore'
@@ -17,7 +17,13 @@ export default function History() {
   const [subj, setSubj] = useState('')
   const [type, setType] = useState<StudyType | ''>('')
   const [limit, setLimit] = useState(30)
-  const logs = useMemo(() => scopedLogs(data, scope).filter((l) => (!subj || planSubjectOf(data, scope, l) === subj) && (!type || l.type === type)), [data, scope, subj, type])
+  const day = useUI((s) => s.historyDay)
+  const setDay = useUI((s) => s.openHistoryDay)
+  useEffect(() => () => setDay(null), [setDay])
+  const logs = useMemo(
+    () => scopedLogs(data, scope).filter((l) => (!day || l.date === day) && (!subj || planSubjectOf(data, scope, l) === subj) && (!type || l.type === type)),
+    [data, scope, subj, type, day]
+  )
   const tt = totals(logs)
   const pr = editalProgress(data, scope)
   const days: [string, StudyLog[]][] = []
@@ -36,6 +42,14 @@ export default function History() {
         <div className="card kpi"><div className="label">Progresso no edital</div><div className="v">{pr.pct}% <small>({pr.done} de {pr.total})</small></div><div className="s">{pr.total - pr.done} tópicos pendentes</div></div>
         <div className="card kpi"><div className="label">Páginas lidas</div><div className="v">{tt.pages}</div><div className="s">{tt.minutes ? (tt.pages / (tt.minutes / 60)).toFixed(1) : '0'} por hora</div></div>
       </div>
+      {day && (
+        <div className="late-banner" style={{ background: 'var(--primary-soft)', marginBottom: 0 }}>
+          <Icon name="calendar" size={16} />
+          <span className="grow small">Mostrando só <b>{weekday(day)}, {fmtDate(day, true)}</b>{logs.length ? ` · ${logs.length} ${logs.length === 1 ? 'registro' : 'registros'}` : ''}.</span>
+          <button className="btn sm" onClick={() => useUI.getState().go('calendario')}><Icon name="left" size={14} /> Calendário</button>
+          <button className="btn sm primary" onClick={() => setDay(null)}>Ver todos os dias</button>
+        </div>
+      )}
       <div className="row wrap">
         <select className="in" style={{ maxWidth: 260 }} value={subj} onChange={(e) => setSubj(e.target.value)}>
           <option value="">Todas as disciplinas</option>
@@ -46,7 +60,7 @@ export default function History() {
           {Object.entries(TYPE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
       </div>
-      {!days.length && <div className="card"><Empty title="Nenhum registro">Use “Registrar estudo” ou o cronômetro para começar.</Empty></div>}
+      {!days.length && <div className="card"><Empty title="Nenhum registro">{day ? 'Nenhum estudo registrado neste dia.' : 'Use “Registrar estudo” ou o cronômetro para começar.'}</Empty></div>}
       {days.slice(0, limit).map(([d, ls]) => (
         <div key={d} className="card">
           <div className="card-h">
@@ -66,6 +80,7 @@ export default function History() {
                   <div className="xs muted">
                     {l.topicId ? data.topics[l.topicId]?.title ?? '(tópico removido)' : 'Sem tópico'}
                     {shared.length > 1 && <span className="tag warn" style={{ marginLeft: 6 }} title={shared.join(', ')}><Icon name="link" size={10} /> {shared.length} planos</span>}
+                    {l.createdAt && <> · registrado às {new Date(l.createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</>}
                     {l.note && <> · “{l.note.slice(0, 60)}”</>}
                   </div>
                 </div>
