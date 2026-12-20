@@ -1,0 +1,33 @@
+name: Notificações (metas e revisões do dia)
+on:
+  schedule:
+    # de hora em hora; o script decide quem recebe conforme a hora escolhida em cada aparelho
+    - cron: '2 * * * *'
+  workflow_dispatch:
+    inputs:
+      forcar:
+        description: 'Enviar agora para todos os aparelhos (teste)'
+        type: choice
+        options: ['', resumo, lembrete]
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: notificacoes
+  cancel-in-progress: false
+jobs:
+  enviar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsx scripts/notificacoes.ts
+        env:
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          FORCE: ${{ inputs.forcar }}

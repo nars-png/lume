@@ -112,6 +112,21 @@ export interface Goal extends Base {
   doneAt?: string
 }
 
+/** Aparelho (navegador) que recebe notificações. Cada aparelho é uma entrada separada,
+ * então o celular e o computador podem ter horários diferentes. */
+export interface PushDevice extends Base {
+  label: string
+  endpoint: string
+  p256dh: string
+  auth: string
+  /** fuso do aparelho, ex.: America/Fortaleza */
+  tz: string
+  /** hora do resumo do dia (0–23); null = desligado */
+  morningHour: number | null
+  /** hora do lembrete do que falta (0–23); null = desligado */
+  eveningHour: number | null
+}
+
 export interface Settings {
   updatedAt: number
   reviewIntervals: number[]
@@ -134,8 +149,9 @@ export interface Data {
   cycles: Record<ID, Cycle>
   events: Record<ID, CalEvent>
   goals: Record<ID, Goal>
+  devices: Record<ID, PushDevice>
   settings: Settings
 }
 
 export type Collection = Exclude<keyof Data, 'settings'>
-export const COLLECTIONS: Collection[] = ['subjects', 'topics', 'plans', 'logs', 'reviews', 'cycles', 'events', 'goals']
+export const COLLECTIONS: Collection[] = ['subjects', 'topics', 'plans', 'logs', 'reviews', 'cycles', 'events', 'goals', 'devices']

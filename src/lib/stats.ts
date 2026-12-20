@@ -127,11 +127,4 @@ export function reviewsInScope(data: Data, scope: Scope): Review[] {
   return live(data.reviews).filter((r) => data.topics[r.topicId] && !data.topics[r.topicId].deleted && logInScope(data, scope, { topicId: r.topicId, subjectId: r.subjectId } as StudyLog))
 }
 
-/** Quando uma revisão mais nova do mesmo tópico já venceu, as anteriores pendentes deixam de valer. */
-export function effectiveReviews(rs: Review[], todayISO: string): Review[] {
-  const latestDue = new Map<string, string>()
-  rs.forEach((r) => {
-    if (r.status === 'pendente' && r.dueDate <= todayISO && (latestDue.get(r.topicId) ?? '') < r.dueDate) latestDue.set(r.topicId, r.dueDate)
-  })
-  return rs.filter((r) => !(r.status === 'pendente' && r.dueDate < (latestDue.get(r.topicId) ?? '')))
-}
+export { effectiveReviews } from './reviews'

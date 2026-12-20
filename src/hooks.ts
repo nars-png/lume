@@ -6,7 +6,7 @@ import { scopeOf } from './lib/stats'
 
 export function useData(): Data {
   return useStore(
-    useShallow((s) => ({ subjects: s.subjects, topics: s.topics, plans: s.plans, logs: s.logs, reviews: s.reviews, cycles: s.cycles, events: s.events, goals: s.goals, settings: s.settings }))
+    useShallow((s) => ({ subjects: s.subjects, topics: s.topics, plans: s.plans, logs: s.logs, reviews: s.reviews, cycles: s.cycles, events: s.events, goals: s.goals, devices: s.devices, settings: s.settings }))
   )
 }
 
