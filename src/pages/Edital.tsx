@@ -39,6 +39,11 @@ export default function Edital() {
 }
 
 type Filter = 'todos' | 'pendentes' | 'concluidos'
+type SubjSort = 'edital' | 'nome' | 'avanco' | 'desempenho'
+type SubjFilter = 'todas' | 'pendentes' | 'nao-iniciadas' | 'abaixo'
+const SORT_LABEL: Record<SubjSort, string> = { edital: 'Ordem do edital', nome: 'Nome', avanco: 'Menor avanço', desempenho: 'Pior desempenho' }
+const SFILTER_LABEL: Record<SubjFilter, string> = { todas: 'Todas', pendentes: 'Com tópicos pendentes', 'nao-iniciadas': 'Não iniciadas', abaixo: 'Desempenho abaixo do mínimo' }
+const pref = <T extends string>(k: string, d: T) => (localStorage.getItem(k) as T) || d
 
 function PlanEdital({ data, scope, plan }: { data: Data; scope: Scope; plan: Plan }) {
   const st = useStore()
@@ -49,6 +54,11 @@ function PlanEdital({ data, scope, plan }: { data: Data; scope: Scope; plan: Pla
   const [linking, setLinking] = useState<ID | null>(null)
   const [open, setOpen] = useState<Record<ID, boolean>>({})
   const [filter, setFilter] = useState<Filter>('todos')
+  const [sort, setSortS] = useState<SubjSort>(() => pref('lume-edital-ordem', 'edital'))
+  const [sfilter, setSFilterS] = useState<SubjFilter>(() => pref('lume-edital-mostrar', 'todas'))
+  const setSort = (v: SubjSort) => (localStorage.setItem('lume-edital-ordem', v), setSortS(v))
+  const setSFilter = (v: SubjFilter) => (localStorage.setItem('lume-edital-mostrar', v), setSFilterS(v))
+  const minScore = data.settings.minScore ?? 70
   const [adding, setAdding] = useState<{ subjectId: ID; parentId: ID | null } | null>(null)
   const [menu, setMenu] = useState<ID | null>(null)
   const [drag, setDrag] = useState<{ id: ID; subjectId: ID } | null>(null)
@@ -72,7 +82,28 @@ function PlanEdital({ data, scope, plan }: { data: Data; scope: Scope; plan: Pla
     return m
   }, [logs])
   const prog = editalProgress(data, scope)
-  const allOpen = plan.subjects.every((s) => open[s.subjectId])
+  const subjInfo = useMemo(
+    () =>
+      plan.subjects
+        .filter((ps) => data.subjects[ps.subjectId] && !data.subjects[ps.subjectId].deleted)
+        .map((ps, idx) => {
+          const tt = totals(logs.filter((l) => planSubjectOf(data, scope, l) === ps.subjectId))
+          const pr = editalProgress(data, scope, ps.subjectId)
+          return { ps, idx, name: data.subjects[ps.subjectId].name, tt, pr }
+        }),
+    [plan, data, scope, logs]
+  )
+  const shownSubjects = subjInfo
+    .filter((x) =>
+      sfilter === 'pendentes' ? x.pr.done < x.pr.total : sfilter === 'nao-iniciadas' ? x.tt.minutes === 0 && x.tt.qTotal === 0 : sfilter === 'abaixo' ? x.tt.pct != null && x.tt.pct < minScore : true
+    )
+    .sort((a, b) =>
+      sort === 'nome' ? a.name.localeCompare(b.name, 'pt-BR')
+      : sort === 'avanco' ? a.pr.pct - b.pr.pct || a.idx - b.idx
+      : sort === 'desempenho' ? (a.tt.pct ?? 101) - (b.tt.pct ?? 101) || a.idx - b.idx
+      : a.idx - b.idx
+    )
+  const allOpen = shownSubjects.length > 0 && shownSubjects.every((x) => open[x.ps.subjectId])
 
   return (
     <div className="stack">
@@ -89,6 +120,28 @@ function PlanEdital({ data, scope, plan }: { data: Data; scope: Scope; plan: Pla
         <div className="mt"><Bar pct={prog.pct} kind="ok" /></div>
       </div>
 
+      <div className="row wrap" style={{ gap: 14, alignItems: 'flex-end' }}>
+        <label className="ed-sel">
+          <span className="label">Ordenar por</span>
+          <select className="in" value={sort} onChange={(e) => setSort(e.target.value as SubjSort)}>
+            {(Object.keys(SORT_LABEL) as SubjSort[]).map((k) => <option key={k} value={k}>{SORT_LABEL[k]}</option>)}
+          </select>
+        </label>
+        <label className="ed-sel">
+          <span className="label">Mostrar</span>
+          <select className="in" value={sfilter} onChange={(e) => setSFilter(e.target.value as SubjFilter)}>
+            {(Object.keys(SFILTER_LABEL) as SubjFilter[]).map((k) => <option key={k} value={k}>{k === 'abaixo' ? `Desempenho abaixo de ${minScore}%` : SFILTER_LABEL[k]}</option>)}
+          </select>
+        </label>
+        {sfilter === 'abaixo' && (
+          <label className="ed-sel" style={{ width: 120 }}>
+            <span className="label">Meu mínimo</span>
+            <input className="in" type="number" min={1} max={100} value={minScore} onChange={(e) => st.updateSettings({ minScore: Math.max(1, Math.min(100, Number(e.target.value) || 70)) })} />
+          </label>
+        )}
+        {sfilter !== 'todas' && <span className="small muted" style={{ paddingBottom: 10 }}>{shownSubjects.length} de {subjInfo.length} disciplinas</span>}
+      </div>
+
       <div className="row wrap between">
         <div className="tabs">
           {(['todos', 'pendentes', 'concluidos'] as Filter[]).map((f) => (
@@ -98,8 +151,8 @@ function PlanEdital({ data, scope, plan }: { data: Data; scope: Scope; plan: Pla
           ))}
         </div>
         <div className="row wrap">
-          <button className="btn sm ghost" onClick={() => setOpen(Object.fromEntries(plan.subjects.map((s) => [s.subjectId, !allOpen])))}>
-            {allOpen ? 'Recolher todas' : 'Expandir todas'}
+          <button className="btn sm ghost" onClick={() => setOpen({ ...open, ...Object.fromEntries(shownSubjects.map((x) => [x.ps.subjectId, !allOpen])) })}>
+            <Icon name={allOpen ? 'up' : 'down'} size={14} /> {allOpen ? 'Recolher todas' : 'Expandir todas'}
           </button>
           <a className="btn sm" href={`https://www.google.com/search?q=${encodeURIComponent(`edital ${plan.name} ${plan.role} conteúdo programático pdf`)}`} target="_blank" rel="noreferrer">
             <Icon name="search" size={14} /> Buscar edital
@@ -121,13 +174,12 @@ function PlanEdital({ data, scope, plan }: { data: Data; scope: Scope; plan: Pla
         </div>
       )}
 
-      {plan.subjects.map((ps) => {
+      {shownSubjects.length === 0 && plan.subjects.length > 0 && (
+        <div className="card"><Empty title="Nenhuma disciplina neste filtro"><button className="btn" onClick={() => setSFilter('todas')}>Mostrar todas</button></Empty></div>
+      )}
+      {shownSubjects.map(({ ps, tt, pr }) => {
         const s = data.subjects[ps.subjectId]
-        if (!s || s.deleted) return null
         const rows = subjectTree(data, scope, ps.subjectId)
-        const subjLogs = logs.filter((l) => planSubjectOf(data, scope, l) === ps.subjectId)
-        const tt = totals(subjLogs)
-        const pr = editalProgress(data, scope, ps.subjectId)
         const isOpen = open[ps.subjectId] ?? false
         const collapsed = new Set<ID>()
         return (
