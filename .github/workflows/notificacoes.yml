@@ -1,8 +1,10 @@
-name: Notificações (metas e revisões do dia)
+name: Notificações (metas, revisões e lembretes)
 on:
   schedule:
-    # de hora em hora; o script decide quem recebe conforme a hora escolhida em cada aparelho
+    # de hora em hora: resumo do dia / lembrete do que falta, conforme a hora escolhida em cada aparelho
     - cron: '2 * * * *'
+    # a cada 5 minutos: lembretes do calendário com hora marcada (o GitHub pode atrasar alguns minutos)
+    - cron: '*/5 * * * *'
   workflow_dispatch:
     inputs:
       forcar:
@@ -13,7 +15,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: notificacoes
+  # uma fila para cada agendamento, para a execução de 5 em 5 min não cancelar a de hora em hora
+  group: notificacoes-${{ github.event.schedule || 'manual' }}
   cancel-in-progress: false
 jobs:
   enviar:
@@ -31,3 +34,4 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           FORCE: ${{ inputs.forcar }}
+          SCHEDULE: ${{ github.event.schedule }}

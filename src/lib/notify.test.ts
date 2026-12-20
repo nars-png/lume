@@ -54,7 +54,7 @@ describe('notificações', () => {
   it('usa a hora local do aparelho', () => {
     // 09:10 UTC = 06:10 em Fortaleza (UTC-3)
     const at = new Date('2026-12-21T09:10:00Z')
-    expect(localNow('America/Fortaleza', at)).toEqual({ date: T, hour: 6 })
+    expect(localNow('America/Fortaleza', at)).toEqual({ date: T, hour: 6, time: '06:10' })
     const d = data({ goals: { a: goal('a') } })
     expect(messageFor(d, { tz: 'America/Fortaleza', morningHour: 6, eveningHour: 19 }, at)?.tag).toBe('lume-dia')
     expect(messageFor(d, { tz: 'America/Fortaleza', morningHour: 7, eveningHour: 19 }, at)).toBeNull()

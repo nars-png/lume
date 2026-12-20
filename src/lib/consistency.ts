@@ -104,3 +104,18 @@ export function byWeekday(studied: Map<string, number>, from: string, to: string
   }
   return out
 }
+
+export type DayMark = 'ok' | 'miss' | 'rest' | 'none'
+
+/** Marca de cada dia na faixa de constância: ✓ estudou, ✗ faltou (depois do primeiro estudo),
+ * folga (dia de descanso sem estudo) ou vazio (antes de começar, ou hoje ainda sem estudo). */
+export function dayMarks(studied: Map<string, number>, t: string, n: number, restDays: number[] = []): { date: string; mark: DayMark }[] {
+  const first = [...studied.keys()].sort()[0]
+  return Array.from({ length: n }, (_, i) => {
+    const date = addDays(t, i - n + 1)
+    let mark: DayMark = 'none'
+    if (studied.has(date)) mark = 'ok'
+    else if (first && date > first && date < t) mark = restDays.includes(parseISO(date).getDay()) ? 'rest' : 'miss'
+    return { date, mark }
+  })
+}

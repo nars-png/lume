@@ -148,10 +148,10 @@ function PlanEdital({ data, scope, plan }: { data: Data; scope: Scope; plan: Pla
                     collapsed.add(t.id)
                     return null
                   }
-                                    // agrega estudos do tópico e dos subtópicos
+                  // tempo e questões somam os subtópicos; "concluído" é só deste tópico
                   const childRows = rows.filter((x) => x.num.startsWith(r.num + '.'))
-                  const childIds = childRows.filter((x) => !x.hasChildren).map((x) => x.topic.id)
-                  const isDone = r.hasChildren ? childIds.every((id) => data.topics[id]?.done) : !!t.done
+                  const childIds = childRows.map((x) => x.topic.id)
+                  const isDone = !!t.done
                   const ids = [t.id, ...childRows.map((x) => x.topic.id)]
                   const tl = ids.flatMap((id) => byTopic.get(id) ?? [])
                   const tot = totals(tl)
@@ -161,7 +161,7 @@ function PlanEdital({ data, scope, plan }: { data: Data; scope: Scope; plan: Pla
                   if (filter === 'concluidos' && !isDone && !childIds.some((id) => data.topics[id]?.done)) return null
                   return (
                     <div key={t.id} className={'trow' + (isDone ? ' done' : '')}>
-                      <input type="checkbox" checked={isDone} onChange={() => (r.hasChildren ? childIds.forEach((id) => st.toggleTopicDone(id, !isDone)) : st.toggleTopicDone(t.id))} style={{ width: 17, height: 17, accentColor: 'var(--ok)' }} aria-label="Concluído" />
+                      <input type="checkbox" checked={isDone} onChange={() => st.toggleTopicDone(t.id)} style={{ width: 17, height: 17, accentColor: 'var(--ok)' }} aria-label="Concluído" />
                       <div className="tt" style={{ paddingLeft: r.depth * 18 }}>
                         <span className="n">{r.num}</span>
                         <span className="x" title={t.title}>{t.title}</span>

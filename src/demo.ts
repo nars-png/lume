@@ -70,7 +70,7 @@ export function loadDemo() {
   plan.forEach(([sj, tp, ty, min, q], i) => {
     const date = addDays(today(), -18 + i + (i > 10 ? 1 : 0))
     const right = q ? Math.round(q * (0.6 + rnd() * 0.35)) : 0
-    useStore.getState().saveLog({ date, subjectId: sj, topicId: tp, type: ty, minutes: min, qRight: right, qTotal: q, pages: ty === 'teoria' ? Math.round(rnd() * 20) : 0, note: '' })
+    useStore.getState().saveLog({ date, subjectId: sj, topicId: tp, type: ty, minutes: min, qRight: right, qTotal: q, pages: ty === 'teoria' ? Math.round(rnd() * 20) : 0, note: '', createdAt: new Date(date + 'T' + String(8 + Math.floor(rnd() * 12)).padStart(2, '0') + ':' + String(Math.floor(rnd() * 60)).padStart(2, '0')).getTime() })
   })
   const st2 = useStore.getState()
   Object.values(st2.reviews).forEach((r) => r.dueDate < addDays(today(), -2) && st2.setReviewStatus(r.id, 'feita'))
@@ -92,6 +92,10 @@ export function loadDemo() {
       useStore.getState().saveGoal({ date, order: order++, kind: 'questoes', subjectId: sj, topicId: tp, title: '', minutes: 30, note: 'Caderno do TEC', planId: ufc, done })
     }
   }
+  // lembretes de exemplo
+  useStore.getState().saveEvent({ date: today(), time: '19:30', title: 'Aula ao vivo de Português', kind: 'lembrete', notify: true })
+  useStore.getState().saveEvent({ date: addDays(today(), 2), time: '10:00', title: 'Pagar inscrição', kind: 'lembrete', notify: true, note: 'boleto no e-mail' })
+  useStore.getState().saveEvent({ date: addDays(today(), 5), title: 'Simulado da mentoria', kind: 'lembrete' })
   useStore.getState().setUI({ activePlanId: 'all' })
 }
 

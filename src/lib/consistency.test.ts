@@ -21,3 +21,12 @@ describe('constância', () => {
     expect(byWeekday(studied, '2026-11-30', '2026-12-06')[2]).toEqual({ minutes: 60, days: 1, total: 1 })
   })
 })
+
+describe('marcas da faixa de constância', () => {
+  it('✓ nos dias estudados, ✗ nos dias sem estudo depois do primeiro, vazio antes e hoje', async () => {
+    const { dayMarks } = await import('./consistency')
+    // 2026-12-04 é sexta, 2026-12-06 é domingo (folga)
+    const m = dayMarks(studied, '2026-12-07', 9, [0]).map((d) => d.mark)
+    expect(m).toEqual(['none', 'none', 'ok', 'ok', 'ok', 'miss', 'ok', 'rest', 'none'])
+  })
+})

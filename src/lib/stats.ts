@@ -68,7 +68,8 @@ export function totals(logs: StudyLog[]): Totals {
   return { ...t, pct: t.qTotal ? Math.round((100 * t.qRight) / t.qTotal) : null }
 }
 
-/** Tópicos "contáveis" do edital: os que não têm filhos dentro do mesmo escopo */
+/** Tópicos do edital. Cada tópico e cada subtópico conta por si só: concluir um subtópico
+ * não conclui o tópico-pai, e concluir o pai não conclui os subtópicos. */
 export function countableTopics(data: Data, scope: Scope, subjectId?: ID): Topic[] {
   let ids: ID[]
   if (scope.plan) {
@@ -76,13 +77,7 @@ export function countableTopics(data: Data, scope: Scope, subjectId?: ID): Topic
   } else {
     ids = live(data.topics).filter((t) => !subjectId || t.subjectId === subjectId).map((t) => t.id)
   }
-  const set = new Set(ids.filter((id) => data.topics[id] && !data.topics[id].deleted))
-  const hasChildInSet = new Set<ID>()
-  set.forEach((id) => {
-    const p = data.topics[id].parentId
-    if (p && set.has(p)) hasChildInSet.add(p)
-  })
-  return [...set].filter((id) => !hasChildInSet.has(id)).map((id) => data.topics[id])
+  return [...new Set(ids)].filter((id) => data.topics[id] && !data.topics[id].deleted).map((id) => data.topics[id])
 }
 
 export function editalProgress(data: Data, scope: Scope, subjectId?: ID) {

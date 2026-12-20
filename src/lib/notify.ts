@@ -34,7 +34,8 @@ export function dayAgenda(data: Data, t: string): DayAgenda {
     .sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1))
   const reminders = alive(data.events)
     .filter((e) => e.date === t && !e.done)
-    .map((e) => (e.kind === 'prova' ? `Prova: ${e.title}` : e.title))
+    .sort((a, b) => (a.time ?? '99') < (b.time ?? '99') ? -1 : 1)
+    .map((e) => `${e.time ? e.time + ' ' : ''}${e.kind === 'prova' ? `Prova: ${e.title}` : e.title}`)
   return { goals, pendingGoals: goals.filter(isPending), lateGoals: overdueGoals(allGoals, t), reviews, reminders }
 }
 
@@ -94,11 +95,12 @@ export function eveningMessage(data: Data, t: string): Message | null {
   }
 }
 
-/** Data de hoje (YYYY-MM-DD) e hora atual num fuso horário. */
-export function localNow(tz: string, at = new Date()): { date: string; hour: number } {
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(at)
+/** Data de hoje (YYYY-MM-DD), hora e "HH:MM" atuais num fuso horário. */
+export function localNow(tz: string, at = new Date()): { date: string; hour: number; time: string } {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(at)
   const get = (k: string) => parts.find((p) => p.type === k)?.value ?? ''
-  return { date: `${get('year')}-${get('month')}-${get('day')}`, hour: parseInt(get('hour'), 10) % 24 }
+  const hour = parseInt(get('hour'), 10) % 24
+  return { date: `${get('year')}-${get('month')}-${get('day')}`, hour, time: `${String(hour).padStart(2, '0')}:${get('minute')}` }
 }
 
 /** Qual mensagem (se alguma) um aparelho deve receber nesta hora. */
