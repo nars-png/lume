@@ -19,8 +19,8 @@ export default defineConfig(({ mode }) => ({
         short_name: 'Lume',
         description: 'Planejamento de estudos para concursos com planos que compartilham o progresso.',
         lang: 'pt-BR',
-        theme_color: '#1f2a5c',
-        background_color: '#f7f5f0',
+        theme_color: '#3a4430',
+        background_color: '#eae2d3',
         display: 'standalone',
         start_url: './',
         icons: [

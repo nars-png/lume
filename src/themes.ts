@@ -19,6 +19,28 @@ export interface Tokens {
 const lightShadow = '0 1px 2px rgba(40, 30, 40, 0.04), 0 6px 20px rgba(40, 30, 40, 0.04)'
 
 export const PALETTES: Record<PaletteId, { name: string; light: Tokens; dark: Tokens }> = {
+  clareira: {
+    // verde-musgo, creme e ouro do Estúdio Clareira; fontes Jost + Cormorant Garamond (styles.css)
+    name: 'Clareira',
+    light: {
+      bg: '#eae2d3', card: '#f4efe6', ink: '#2b241e', muted: '#6b5743', line: '#d6cab3', soft: '#ede6d9',
+      primary: '#3a4430', 'primary-soft': '#e1e0cf', 'on-primary': '#f4efe6',
+      accent: '#a8894f', 'accent-soft': '#efe4cf', 'on-accent': '#2b241e',
+      ok: '#5e6b4e', 'ok-soft': '#e2e3d1', bad: '#8a5a3b', 'bad-soft': '#f0e0d4', warn: '#8a6a2e',
+      side: '#3a4430', 'side-ink': '#e6e0d2', 'side-hover': 'rgba(244,239,230,0.08)', 'side-on': '#f4efe6', 'side-strong': '#f4efe6', 'side-icon-on': '#a8894f',
+      'logo-bg': 'transparent', 'logo-fg': '#a8894f',
+      c1: '#5e6b4e', c2: '#5f6f73', c3: '#a8894f', shadow: 'none',
+    },
+    dark: {
+      bg: '#1d211a', card: '#252a21', ink: '#ede6d8', muted: '#b4a990', line: '#373d30', soft: '#2d3328',
+      primary: '#a7ae92', 'primary-soft': '#343b2c', 'on-primary': '#1d211a',
+      accent: '#c4a56a', 'accent-soft': '#3a3325', 'on-accent': '#1d1a12',
+      ok: '#a7ae92', 'ok-soft': '#2c3526', bad: '#d0916c', 'bad-soft': '#3d2b21', warn: '#c4a56a',
+      side: '#252b20', 'side-ink': '#cfc9b8', 'side-hover': 'rgba(244,239,230,0.06)', 'side-on': '#3a4430', 'side-strong': '#f4efe6', 'side-icon-on': '#c4a56a',
+      'logo-bg': 'transparent', 'logo-fg': '#c4a56a',
+      c1: '#a7ae92', c2: '#8fa3a8', c3: '#c4a56a', shadow: 'none',
+    },
+  },
   classico: {
     name: 'Clássico',
     light: {
@@ -82,28 +104,6 @@ export const PALETTES: Record<PaletteId, { name: string; light: Tokens; dark: To
       c1: '#93bde9', c2: '#86c7ad', c3: '#f0b9a3', shadow: 'none',
     },
   },
-  clareira: {
-    // verde-musgo, creme e ouro do Estúdio Clareira; fontes Jost + Cormorant Garamond (styles.css)
-    name: 'Clareira',
-    light: {
-      bg: '#eae2d3', card: '#f4efe6', ink: '#2b241e', muted: '#6b5743', line: '#d6cab3', soft: '#ede6d9',
-      primary: '#3a4430', 'primary-soft': '#e1e0cf', 'on-primary': '#f4efe6',
-      accent: '#a8894f', 'accent-soft': '#efe4cf', 'on-accent': '#2b241e',
-      ok: '#5e6b4e', 'ok-soft': '#e2e3d1', bad: '#8a5a3b', 'bad-soft': '#f0e0d4', warn: '#8a6a2e',
-      side: '#3a4430', 'side-ink': '#e6e0d2', 'side-hover': 'rgba(244,239,230,0.08)', 'side-on': '#f4efe6', 'side-strong': '#f4efe6', 'side-icon-on': '#a8894f',
-      'logo-bg': 'transparent', 'logo-fg': '#a8894f',
-      c1: '#5e6b4e', c2: '#5f6f73', c3: '#a8894f', shadow: 'none',
-    },
-    dark: {
-      bg: '#1d211a', card: '#252a21', ink: '#ede6d8', muted: '#b4a990', line: '#373d30', soft: '#2d3328',
-      primary: '#a7ae92', 'primary-soft': '#343b2c', 'on-primary': '#1d211a',
-      accent: '#c4a56a', 'accent-soft': '#3a3325', 'on-accent': '#1d1a12',
-      ok: '#a7ae92', 'ok-soft': '#2c3526', bad: '#d0916c', 'bad-soft': '#3d2b21', warn: '#c4a56a',
-      side: '#252b20', 'side-ink': '#cfc9b8', 'side-hover': 'rgba(244,239,230,0.06)', 'side-on': '#3a4430', 'side-strong': '#f4efe6', 'side-icon-on': '#c4a56a',
-      'logo-bg': 'transparent', 'logo-fg': '#c4a56a',
-      c1: '#a7ae92', c2: '#8fa3a8', c3: '#c4a56a', shadow: 'none',
-    },
-  },
   lavanda: {
     name: 'Lavanda',
     light: {
@@ -130,7 +130,7 @@ export const PALETTES: Record<PaletteId, { name: string; light: Tokens; dark: To
 /** "Sage green" foi substituído pelo Clareira: quem usava continua no verde. */
 export function normPalette(p: string | undefined): PaletteId {
   if (p === 'salvia') return 'clareira'
-  return p && p in PALETTES ? (p as PaletteId) : 'classico'
+  return p && p in PALETTES ? (p as PaletteId) : 'clareira'
 }
 
 export function applyTheme(palette: PaletteId, mode: Mode) {
