@@ -5,7 +5,7 @@ import type { CalEvent, Collection, Cycle, Data, Goal, ID, Plan, Review, Setting
 import type { Changes } from './lib/goals'
 import { COLLECTIONS } from './types'
 import { addDays, today } from './lib/date'
-import type { PaletteId } from './themes'
+import { normPalette, type PaletteId } from './themes'
 import { DEFAULT_SOUNDS, type SoundSettings } from './lib/sounds'
 
 export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36))
@@ -85,6 +85,8 @@ export interface UIState {
   activePlanId: ID | 'all'
   theme: 'light' | 'dark'
   palette: PaletteId
+  /** 2 = já passou pela troca do padrão Clássico → Clareira (dez/2026) */
+  themeV?: number
   timer: TimerState
 }
 
@@ -139,7 +141,8 @@ export const useStore = create<Store>()(
         ...emptyData(),
         activePlanId: 'all',
         theme: 'light',
-        palette: 'classico',
+        palette: 'clareira',
+        themeV: 2,
         timer: DEFAULT_TIMER,
 
         set: put,
@@ -308,7 +311,7 @@ export const useStore = create<Store>()(
     {
       name: 'lume-data-v1',
       partialize: (s) => {
-        const out: Record<string, unknown> = { activePlanId: s.activePlanId, theme: s.theme, palette: s.palette, timer: s.timer, settings: s.settings }
+        const out: Record<string, unknown> = { activePlanId: s.activePlanId, theme: s.theme, palette: s.palette, themeV: s.themeV, timer: s.timer, settings: s.settings }
         COLLECTIONS.forEach((c) => (out[c] = s[c]))
         return out as Partial<Store>
       },
@@ -316,11 +319,16 @@ export const useStore = create<Store>()(
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<Store>
         const t = (p.timer ?? {}) as Partial<TimerState>
-        return { ...current, ...p, timer: { ...DEFAULT_TIMER, ...t, pomo: { ...DEFAULT_TIMER.pomo, ...t.pomo }, sounds: { ...DEFAULT_SOUNDS, ...t.sounds } } }
+        return { ...current, ...p, palette: p.themeV === 2 ? normPalette(p.palette ?? current.palette) : migratePalette(p.palette), themeV: 2, timer: { ...DEFAULT_TIMER, ...t, pomo: { ...DEFAULT_TIMER.pomo, ...t.pomo }, sounds: { ...DEFAULT_SOUNDS, ...t.sounds } } }
       },
     }
   )
 )
+
+// O Clareira virou o tema padrão: quem estava no Clássico (o antigo padrão) ou no Sage green passa para ele uma vez.
+function migratePalette(p: string | undefined): PaletteId {
+  return !p || p === 'classico' ? 'clareira' : normPalette(p)
+}
 
 export function descendants(topics: Record<ID, Topic>, id: ID): ID[] {
   const out: ID[] = []

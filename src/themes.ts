@@ -1,7 +1,7 @@
 // Paletas de cor do Lume. Cada uma tem versão clara e noturna.
 // Os tokens viram variáveis CSS (--bg, --ink, ...) aplicadas no <html>.
 
-export type PaletteId = 'classico' | 'rose' | 'ceu' | 'salvia' | 'lavanda'
+export type PaletteId = 'classico' | 'rose' | 'ceu' | 'clareira' | 'lavanda'
 export type Mode = 'light' | 'dark'
 
 export interface Tokens {
@@ -19,6 +19,28 @@ export interface Tokens {
 const lightShadow = '0 1px 2px rgba(40, 30, 40, 0.04), 0 6px 20px rgba(40, 30, 40, 0.04)'
 
 export const PALETTES: Record<PaletteId, { name: string; light: Tokens; dark: Tokens }> = {
+  clareira: {
+    // verde-musgo, creme e ouro do Estúdio Clareira, com o laranja da chama como destaque; fontes Jost + Cormorant Garamond (styles.css)
+    name: 'Clareira',
+    light: {
+      bg: '#eae2d3', card: '#f4efe6', ink: '#2b241e', muted: '#6b5743', line: '#d6cab3', soft: '#ede6d9',
+      primary: '#3a4430', 'primary-soft': '#e1e0cf', 'on-primary': '#f4efe6',
+      accent: '#c8702a', 'accent-soft': '#f3e0cc', 'on-accent': '#fbf4ea',
+      ok: '#5e6b4e', 'ok-soft': '#e2e3d1', bad: '#8a5a3b', 'bad-soft': '#f0e0d4', warn: '#8a6a2e',
+      side: '#3a4430', 'side-ink': '#e6e0d2', 'side-hover': 'rgba(244,239,230,0.08)', 'side-on': '#f4efe6', 'side-strong': '#f4efe6', 'side-icon-on': '#c8702a',
+      'logo-bg': 'transparent', 'logo-fg': '#c8702a',
+      c1: '#5e6b4e', c2: '#5f6f73', c3: '#c8702a', shadow: 'none',
+    },
+    dark: {
+      bg: '#1d211a', card: '#252a21', ink: '#ede6d8', muted: '#b4a990', line: '#373d30', soft: '#2d3328',
+      primary: '#a7ae92', 'primary-soft': '#343b2c', 'on-primary': '#1d211a',
+      accent: '#e0893d', 'accent-soft': '#3d2e20', 'on-accent': '#1d1a12',
+      ok: '#a7ae92', 'ok-soft': '#2c3526', bad: '#d98c7a', 'bad-soft': '#3d2b25', warn: '#e0a25a',
+      side: '#252b20', 'side-ink': '#cfc9b8', 'side-hover': 'rgba(244,239,230,0.06)', 'side-on': '#3a4430', 'side-strong': '#f4efe6', 'side-icon-on': '#e0893d',
+      'logo-bg': 'transparent', 'logo-fg': '#e0893d',
+      c1: '#a7ae92', c2: '#8fa3a8', c3: '#e0893d', shadow: 'none',
+    },
+  },
   classico: {
     name: 'Clássico',
     light: {
@@ -82,27 +104,6 @@ export const PALETTES: Record<PaletteId, { name: string; light: Tokens; dark: To
       c1: '#93bde9', c2: '#86c7ad', c3: '#f0b9a3', shadow: 'none',
     },
   },
-  salvia: {
-    name: 'Sage green',
-    light: {
-      bg: '#f6f8f4', card: '#ffffff', ink: '#2e3b30', muted: '#79877b', line: '#e2e9df', soft: '#eef3eb',
-      primary: '#6f9774', 'primary-soft': '#e6efe5', 'on-primary': '#ffffff',
-      accent: '#d8b28a', 'accent-soft': '#f7efe4', 'on-accent': '#3d2a14',
-      ok: '#5e9a6c', 'ok-soft': '#e3f1e6', bad: '#c66a5f', 'bad-soft': '#f8e7e4', warn: '#94683a',
-      side: '#e9f0e6', 'side-ink': '#57695a', 'side-hover': '#dde8d9', 'side-on': '#d2e1cd', 'side-strong': '#2f4733', 'side-icon-on': '#6f9774',
-      'logo-bg': '#93b597', 'logo-fg': '#ffffff',
-      c1: '#93b597', c2: '#7fa8c2', c3: '#dfb991', shadow: lightShadow,
-    },
-    dark: {
-      bg: '#151b16', card: '#1e2620', ink: '#e6eee4', muted: '#9dac9e', line: '#2e392f', soft: '#273129',
-      primary: '#a6c8a9', 'primary-soft': '#2d4130', 'on-primary': '#142016',
-      accent: '#dcbb93', 'accent-soft': '#3f3529', 'on-accent': '#2b1d0e',
-      ok: '#9fcfa9', 'ok-soft': '#22372a', bad: '#ec9088', 'bad-soft': '#43292a', warn: '#dcbb93',
-      side: '#19201a', 'side-ink': '#afc1b0', 'side-hover': '#222b23', 'side-on': '#2c3a2d', 'side-strong': '#d6e9d7', 'side-icon-on': '#a6c8a9',
-      'logo-bg': '#4c6b50', 'logo-fg': '#d6e9d7',
-      c1: '#a6c8a9', c2: '#93bde0', c3: '#dcbb93', shadow: 'none',
-    },
-  },
   lavanda: {
     name: 'Lavanda',
     light: {
@@ -126,15 +127,21 @@ export const PALETTES: Record<PaletteId, { name: string; light: Tokens; dark: To
   },
 }
 
+/** "Sage green" foi substituído pelo Clareira: quem usava continua no verde. */
+export function normPalette(p: string | undefined): PaletteId {
+  if (p === 'salvia') return 'clareira'
+  return p && p in PALETTES ? (p as PaletteId) : 'clareira'
+}
+
 export function applyTheme(palette: PaletteId, mode: Mode) {
-  const t = (PALETTES[palette] ?? PALETTES.classico)[mode]
+  const t = PALETTES[normPalette(palette)][mode]
   const root = document.documentElement
   Object.entries(t).forEach(([k, v]) => root.style.setProperty('--' + k, v))
   root.dataset.theme = mode
-  root.dataset.palette = palette
+  root.dataset.palette = normPalette(palette)
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.side)
 }
 
 export function tokens(palette: PaletteId, mode: Mode): Tokens {
-  return (PALETTES[palette] ?? PALETTES.classico)[mode]
+  return PALETTES[normPalette(palette)][mode]
 }

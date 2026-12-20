@@ -58,10 +58,10 @@ export function Icon({ name, size = 18, className }: { name: keyof typeof P | st
 export function Logo({ size = 34 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-label="Lume">
-      <rect width="64" height="64" rx="16" style={{ fill: 'var(--logo-bg, #2b3878)' }} />
-      <path d="M20 46h24" strokeWidth="4" strokeLinecap="round" style={{ stroke: 'var(--logo-fg, #f3b23c)' }} />
-      <path d="M32 14c6 7 9 12 9 17a9 9 0 0 1-18 0c0-5 3-10 9-17z" style={{ fill: 'var(--logo-fg, #f3b23c)' }} />
-      <circle cx="32" cy="32" r="3.5" style={{ fill: 'var(--logo-bg, #2b3878)' }} />
+      <rect width="64" height="64" rx="16" style={{ fill: 'var(--logo-bg, #3a4430)' }} />
+      <path d="M20 46h24" strokeWidth="4" strokeLinecap="round" style={{ stroke: 'var(--logo-fg, #c8702a)' }} />
+      <path d="M32 14c6 7 9 12 9 17a9 9 0 0 1-18 0c0-5 3-10 9-17z" style={{ fill: 'var(--logo-fg, #c8702a)' }} />
+      <circle cx="32" cy="32" r="3.5" style={{ fill: 'var(--logo-bg, #3a4430)' }} />
     </svg>
   )
 }

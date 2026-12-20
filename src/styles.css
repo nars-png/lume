@@ -424,3 +424,87 @@ button.tg-chip { cursor: pointer; }
 }
 .wk-day .tg-chip { align-self: flex-start; }
 .ed-sel { display: flex; flex-direction: column; gap: 4px; min-width: 190px; }
+
+/* ===================== tema Clareira =====================
+   Cores e tipografia do Estúdio Clareira: barra lateral verde-musgo, fundo creme,
+   fios em bege e rótulos em caixa-alta espaçada. As formas arredondadas do Lume continuam;
+   o destaque é o laranja da chama (--accent).
+   Jost em tudo; Cormorant Garamond só na palavra Lume (itálico) e no título/saudação do topo. */
+.kicker { display: none; }
+[data-palette='clareira'] {
+  --serif: 'Cormorant Garamond', Garamond, Georgia, serif;
+  --sans: 'Jost Variable', 'Jost', 'Futura', 'Century Gothic', Arial, sans-serif;
+}
+[data-palette='clareira'] body { font-family: var(--sans); font-size: 15px; line-height: 1.5; }
+[data-palette='clareira'] h1, [data-palette='clareira'] h2, [data-palette='clareira'] h3 { letter-spacing: 0; font-weight: 500; }
+
+/* barra lateral */
+[data-palette='clareira'] .side { width: 248px; padding: 22px 16px; border-right: 0; }
+[data-palette='clareira'] .brand-cl { display: grid; gap: 0; padding: 0 10px 22px; align-items: start; }
+[data-palette='clareira'] .brand-cl small {
+  font-family: var(--sans); font-weight: 500; font-size: 0.66rem; letter-spacing: 0.24em; text-transform: uppercase; color: #a7ae92;
+}
+[data-palette='clareira'] .lume-word {
+  font-family: var(--serif); font-style: italic; font-weight: 600; font-size: 2.3rem; line-height: 1.05; color: var(--side-strong); letter-spacing: 0.01em;
+}
+[data-palette='clareira'] .nav { gap: 2px; }
+[data-palette='clareira'] .nav button { font-family: var(--sans); font-weight: 400; font-size: 0.98rem; padding: 9px 12px; gap: 12px; }
+[data-palette='clareira'] .nav button svg { opacity: 0.85; }
+[data-palette='clareira'] .nav button.on { font-weight: 500; }
+[data-palette='clareira'][data-theme='light'] .nav button.on { color: #3a4430; }
+[data-palette='clareira'] .side .sep { font-weight: 500; font-size: 0.64rem; letter-spacing: 0.24em; color: #a7ae92; opacity: 1; padding: 20px 12px 8px; }
+[data-palette='clareira'] .sync-pill { font-size: 0.76rem; border-top: 1px solid rgba(167, 174, 146, 0.3); padding-top: 14px; }
+
+/* topo: rótulo + título em Cormorant Light */
+[data-palette='clareira'] .top { padding: 26px 32px 14px; margin: 0 32px 0 0; align-items: flex-end; }
+[data-palette='clareira'] .top .title { padding-bottom: 2px; }
+[data-palette='clareira'] .kicker {
+  display: block; font-weight: 500; font-size: 0.66rem; letter-spacing: 0.24em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px;
+}
+[data-palette='clareira'] .top h1 { font-family: var(--serif); font-weight: 300; font-size: 2.6rem; line-height: 1.05; letter-spacing: 0; }
+[data-palette='clareira'] .top .title p { margin-top: 6px; }
+[data-palette='clareira'] .top::after { content: ''; flex-basis: 100%; height: 1px; background: var(--line); margin-top: 4px; }
+[data-palette='clareira'] .content { padding: 18px 32px 110px; }
+
+/* botões, abas e campos */
+[data-palette='clareira'] .btn {
+  font-weight: 500; font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; padding: 9px 14px; border-color: var(--line);
+}
+[data-palette='clareira'] .btn.sm { font-size: 0.66rem; padding: 6px 10px; }
+[data-palette='clareira'] .btn.primary:hover { filter: none; background: #252b20; border-color: #252b20; }
+[data-palette='clareira'][data-theme='dark'] .btn.primary:hover { background: #c3c8b0; border-color: #c3c8b0; }
+[data-palette='clareira'] .tabs button {
+  font-weight: 500; font-size: 0.66rem; letter-spacing: 0.14em; text-transform: uppercase; padding: 7px 12px;
+}
+[data-palette='clareira'] .tabs button.on { background: var(--primary); color: var(--on-primary); box-shadow: none; }
+[data-palette='clareira'] input.in:focus, [data-palette='clareira'] select.in:focus, [data-palette='clareira'] textarea.in:focus { box-shadow: 0 0 0 3px var(--accent-soft); border-color: var(--accent); }
+[data-palette='clareira'] .plan-switch select { font-weight: 500; }
+[data-palette='clareira'] .check input { accent-color: var(--primary); }
+
+/* cartões e rótulos */
+[data-palette='clareira'] .card { padding: 18px 20px; }
+[data-palette='clareira'] .card-h h2, [data-palette='clareira'] .card > h2 { font-size: 0.7rem; font-weight: 500; letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); }
+[data-palette='clareira'] .label, [data-palette='clareira'] table.t th, [data-palette='clareira'] .trow.head, [data-palette='clareira'] .cal .wd {
+  font-weight: 500; letter-spacing: 0.18em;
+}
+[data-palette='clareira'] table.t th, [data-palette='clareira'] .trow.head { background: none; border-bottom: 1px solid var(--line); }
+[data-palette='clareira'] .kpi { border-top: 3px solid var(--accent); }
+[data-palette='clareira'] .kpi .v { font-weight: 500; }
+[data-palette='clareira'] .bold { font-weight: 500; }
+[data-palette='clareira'] .shared-note { border-left: 3px solid var(--accent); }
+[data-palette='clareira'] .modal-bg { background: rgba(37, 43, 32, 0.5); }
+@media (max-width: 820px) {
+  [data-palette='clareira'] .top { padding: 16px 16px 8px; margin: 0; }
+  [data-palette='clareira'] .top h1 { font-size: 2rem; }
+  [data-palette='clareira'] .content { padding: 12px 14px 140px; }
+  [data-palette='clareira'] .mobile-nav button { font-weight: 400; letter-spacing: 0.02em; }
+  [data-palette='clareira'] .mobile-nav button.on { font-weight: 500; }
+}
+[data-palette='clareira'] .bar.accent > i { background: var(--accent); }
+@media (max-width: 820px) {
+  /* item ativo da barra inferior com um traço cor de chama, como no Estudei */
+  [data-palette='clareira'] .mobile-nav button { position: relative; }
+  [data-palette='clareira'] .mobile-nav button.on::after {
+    content: ''; position: absolute; left: 22%; right: 22%; bottom: -6px; height: 3px; border-radius: 3px 3px 0 0; background: var(--accent);
+  }
+}
