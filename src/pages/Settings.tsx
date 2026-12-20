@@ -1,12 +1,106 @@
 import { useState } from 'react'
 import { useData } from '../hooks'
-import { useStore, getData, mergeData, emptyData, DEFAULT_INTERVALS } from '../store'
+import { useStore, getData, mergeData, emptyData, DEFAULT_INTERVALS, live } from '../store'
 import { useUI } from '../uiStore'
 import { Icon } from '../components/Icon'
 import { getConfig, setConfig, signIn, signUp, signOut, syncNow, useSync, SETUP_SQL } from '../lib/sync'
 import { today } from '../lib/date'
 import type { Data } from '../types'
 import { PALETTES, type PaletteId } from '../themes'
+import { pushSupported, permission, thisDevice, deviceId, enablePush, disablePush, updateHours, showNow, VAPID_PUBLIC_KEY } from '../lib/push'
+import { morningMessage, eveningMessage } from '../lib/notify'
+
+const MORNING_HOURS = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+const EVENING_HOURS = [15, 16, 17, 18, 19, 20, 21, 22, 23]
+
+function HourSelect({ value, hours, onChange }: { value: number | null; hours: number[]; onChange: (h: number | null) => void }) {
+  return (
+    <select className="in" value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? null : parseInt(e.target.value))}>
+      <option value="">Desligado</option>
+      {hours.map((h) => <option key={h} value={h}>{h}h</option>)}
+    </select>
+  )
+}
+
+function Notifications() {
+  const data = useData()
+  const notify = useUI((s) => s.notify)
+  const sync = useSync()
+  const mine = thisDevice(data.devices)
+  const [morning, setMorning] = useState<number | null>(mine ? mine.morningHour : 6)
+  const [evening, setEvening] = useState<number | null>(mine ? mine.eveningHour : 19)
+  const [busy, setBusy] = useState(false)
+  const others = live(data.devices).filter((d) => d.id !== deviceId())
+  const supported = pushSupported() && !!VAPID_PUBLIC_KEY
+  const blocked = permission() === 'denied'
+
+  const act = async (fn: () => Promise<unknown>, ok: string) => {
+    setBusy(true)
+    try {
+      await fn()
+      notify(ok)
+    } catch (e) {
+      alert((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const change = (m: number | null, e: number | null) => {
+    setMorning(m)
+    setEvening(e)
+    if (mine) updateHours(m, e)
+  }
+  const test = () =>
+    act(async () => {
+      const t = today()
+      const msg = morningMessage(getData(), t) ?? eveningMessage(getData(), t) ?? { title: 'Lume', body: 'Tudo em dia: nenhuma meta ou revisão pendente para hoje.' }
+      if (!(await showNow(msg))) throw new Error('Não consegui mostrar a notificação. Confira se o navegador e o celular permitem notificações do Lume.')
+    }, 'Notificação de teste enviada.')
+
+  return (
+    <div className="card">
+      <div className="card-h">
+        <h2><Icon name="bell" /> Notificações</h2>
+        {mine && <span className="small" style={{ color: 'var(--ok)' }}>Ativas neste aparelho</span>}
+      </div>
+      <div className="small muted mb">
+        Um resumo do dia com as metas e revisões de hoje e, à noite, um lembrete só se ainda faltar alguma coisa. Chegam mesmo com o Lume fechado, desde que o navegador esteja instalado/aberto em segundo plano. Cada aparelho tem seus horários.
+      </div>
+      {!supported ? (
+        <div className="small">Este navegador não aceita notificações de sites. No celular, use o Firefox ou o Chrome; no iPhone, adicione o Lume à tela de início antes.</div>
+      ) : (
+        <div className="stack" style={{ gap: 10 }}>
+          <div className="grid g2">
+            <label className="field"><span>Resumo do dia</span><HourSelect value={morning} hours={MORNING_HOURS} onChange={(h) => change(h, evening)} /></label>
+            <label className="field"><span>Lembrete do que falta</span><HourSelect value={evening} hours={EVENING_HOURS} onChange={(h) => change(morning, h)} /></label>
+          </div>
+          <div className="row wrap">
+            {mine ? (
+              <button className="btn" disabled={busy} onClick={() => act(() => disablePush(), 'Notificações desligadas neste aparelho.')}>Desligar neste aparelho</button>
+            ) : (
+              <button className="btn primary" disabled={busy || (morning === null && evening === null)} onClick={() => act(() => enablePush(morning, evening), 'Notificações ativadas neste aparelho.')}><Icon name="bell" size={15} /> Ativar neste aparelho</button>
+            )}
+            <button className="btn ghost" disabled={busy || permission() !== 'granted'} onClick={test}>Testar agora</button>
+          </div>
+          {blocked && <div className="small" style={{ color: 'var(--bad)' }}>As notificações do Lume estão bloqueadas neste navegador. Toque no cadeado ao lado do endereço do site e libere "Notificações".</div>}
+          {mine && !sync.email && <div className="small" style={{ color: 'var(--bad)' }}>Entre na conta (acima) para as notificações funcionarem: o aviso é enviado a partir dos dados salvos na nuvem.</div>}
+          {others.length > 0 && (
+            <div>
+              <div className="label">Outros aparelhos com notificações</div>
+              {others.map((d) => (
+                <div key={d.id} className="row between small" style={{ padding: '4px 0' }}>
+                  <span>{d.label} · {d.morningHour !== null ? `resumo ${d.morningHour}h` : 'sem resumo'}{d.eveningHour !== null ? ` · lembrete ${d.eveningHour}h` : ''}</span>
+                  <button className="btn sm ghost" onClick={() => act(() => disablePush(d.id), 'Aparelho removido.')}>Remover</button>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="xs muted">Os avisos podem chegar alguns minutos depois da hora escolhida.</div>
+        </div>
+      )}
+    </div>
+  )
+}
 
 function Appearance() {
   const palette = useStore((s) => s.palette)
@@ -104,6 +198,7 @@ export default function SettingsPage() {
   return (
     <div className="stack" style={{ maxWidth: 820 }}>
       <Appearance />
+      <Notifications />
       <div className="card">
         <div className="card-h"><h2><Icon name="cloud" /> Conta e sincronização</h2><span className="small muted">{sync.lastSync ? `última: ${new Date(sync.lastSync).toLocaleTimeString('pt-BR')}` : ''}</span></div>
         {!cfg ? (

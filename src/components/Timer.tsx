@@ -7,6 +7,7 @@ import { Icon } from './Icon'
 import { TopicSelect } from './TopicSelect'
 import { fmtClock } from '../lib/date'
 import { elapsedOf, nextPhase, phaseMs } from '../lib/timer'
+import { showNow } from '../lib/push'
 
 const MODES: { id: TimerMode; label: string }[] = [
   { id: 'cronometro', label: 'Cronômetro' },
@@ -55,11 +56,8 @@ function chime() {
   }
 }
 function systemNotify(msg: string) {
-  try {
-    if ('Notification' in window && Notification.permission === 'granted' && document.hidden) new Notification('Lume', { body: msg, icon: 'icon-192.png' })
-  } catch {
-    /* sem notificação */
-  }
+  // pelo service worker: no Android o `new Notification()` não funciona
+  if (document.hidden) showNow({ title: 'Lume', body: msg, tag: 'lume-timer' }).catch(() => {})
 }
 function askNotifyPermission() {
   try {
