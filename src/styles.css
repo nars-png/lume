@@ -427,11 +427,11 @@ button.tg-chip { cursor: pointer; }
 
 /* ===================== tema Clareira =====================
    Cores e tipografia do Estúdio Clareira: barra lateral verde-musgo, fundo creme,
-   fios em bege, cantos retos e rótulos em caixa-alta espaçada.
+   fios em bege e rótulos em caixa-alta espaçada. As formas arredondadas do Lume continuam;
+   o destaque é o laranja da chama (--accent).
    Jost em tudo; Cormorant Garamond só na palavra Lume (itálico) e no título/saudação do topo. */
 .kicker { display: none; }
 [data-palette='clareira'] {
-  --radius: 2px;
   --serif: 'Cormorant Garamond', Garamond, Georgia, serif;
   --sans: 'Jost Variable', 'Jost', 'Futura', 'Century Gothic', Arial, sans-serif;
 }
@@ -448,7 +448,7 @@ button.tg-chip { cursor: pointer; }
   font-family: var(--serif); font-style: italic; font-weight: 600; font-size: 2.3rem; line-height: 1.05; color: var(--side-strong); letter-spacing: 0.01em;
 }
 [data-palette='clareira'] .nav { gap: 2px; }
-[data-palette='clareira'] .nav button { font-family: var(--sans); font-weight: 400; font-size: 0.98rem; border-radius: 2px; padding: 9px 12px; gap: 12px; }
+[data-palette='clareira'] .nav button { font-family: var(--sans); font-weight: 400; font-size: 0.98rem; padding: 9px 12px; gap: 12px; }
 [data-palette='clareira'] .nav button svg { opacity: 0.85; }
 [data-palette='clareira'] .nav button.on { font-weight: 500; }
 [data-palette='clareira'][data-theme='light'] .nav button.on { color: #3a4430; }
@@ -468,20 +468,16 @@ button.tg-chip { cursor: pointer; }
 
 /* botões, abas e campos */
 [data-palette='clareira'] .btn {
-  border-radius: 2px; font-weight: 500; font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; padding: 9px 14px; border-color: var(--line);
+  font-weight: 500; font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; padding: 9px 14px; border-color: var(--line);
 }
-[data-palette='clareira'] .btn.sm { font-size: 0.66rem; padding: 6px 10px; border-radius: 2px; }
-[data-palette='clareira'] .btn.icon { border-radius: 2px; padding: 6px; }
+[data-palette='clareira'] .btn.sm { font-size: 0.66rem; padding: 6px 10px; }
 [data-palette='clareira'] .btn.primary:hover { filter: none; background: #252b20; border-color: #252b20; }
 [data-palette='clareira'][data-theme='dark'] .btn.primary:hover { background: #c3c8b0; border-color: #c3c8b0; }
-[data-palette='clareira'] .tabs { background: none; border: 1px solid var(--line); border-radius: 2px; padding: 0; gap: 0; }
 [data-palette='clareira'] .tabs button {
-  border-radius: 0; font-weight: 500; font-size: 0.66rem; letter-spacing: 0.14em; text-transform: uppercase; padding: 7px 12px; background: var(--card);
+  font-weight: 500; font-size: 0.66rem; letter-spacing: 0.14em; text-transform: uppercase; padding: 7px 12px;
 }
 [data-palette='clareira'] .tabs button.on { background: var(--primary); color: var(--on-primary); box-shadow: none; }
-[data-palette='clareira'] input.in, [data-palette='clareira'] select.in, [data-palette='clareira'] textarea.in,
-[data-palette='clareira'] .plan-switch select { border-radius: 2px; }
-[data-palette='clareira'] input.in:focus, [data-palette='clareira'] select.in:focus, [data-palette='clareira'] textarea.in:focus { box-shadow: none; border-color: var(--accent); }
+[data-palette='clareira'] input.in:focus, [data-palette='clareira'] select.in:focus, [data-palette='clareira'] textarea.in:focus { box-shadow: 0 0 0 3px var(--accent-soft); border-color: var(--accent); }
 [data-palette='clareira'] .plan-switch select { font-weight: 500; }
 [data-palette='clareira'] .check input { accent-color: var(--primary); }
 
@@ -492,22 +488,23 @@ button.tg-chip { cursor: pointer; }
   font-weight: 500; letter-spacing: 0.18em;
 }
 [data-palette='clareira'] table.t th, [data-palette='clareira'] .trow.head { background: none; border-bottom: 1px solid var(--line); }
-[data-palette='clareira'] .kpi { border-top: 3px solid var(--primary); }
+[data-palette='clareira'] .kpi { border-top: 3px solid var(--accent); }
 [data-palette='clareira'] .kpi .v { font-weight: 500; }
-[data-palette='clareira'] .tag, [data-palette='clareira'] .chip { border-radius: 2px; }
-[data-palette='clareira'] .bar, [data-palette='clareira'] .bar > i { border-radius: 0; }
 [data-palette='clareira'] .bold { font-weight: 500; }
-[data-palette='clareira'] .shared-note { border-radius: 2px; border-left: 2px solid var(--accent); }
-[data-palette='clareira'] .modal { border-radius: 2px; }
+[data-palette='clareira'] .shared-note { border-left: 3px solid var(--accent); }
 [data-palette='clareira'] .modal-bg { background: rgba(37, 43, 32, 0.5); }
-[data-palette='clareira'] .pal, [data-palette='clareira'] .pal-prev { border-radius: 2px; }
-[data-palette='clareira'] .more-menu { border-radius: 2px; }
-[data-palette='clareira'] .cal .day { border-radius: 2px; }
 @media (max-width: 820px) {
   [data-palette='clareira'] .top { padding: 16px 16px 8px; margin: 0; }
   [data-palette='clareira'] .top h1 { font-size: 2rem; }
   [data-palette='clareira'] .content { padding: 12px 14px 140px; }
   [data-palette='clareira'] .mobile-nav button { font-weight: 400; letter-spacing: 0.02em; }
   [data-palette='clareira'] .mobile-nav button.on { font-weight: 500; }
-  [data-palette='clareira'] .modal { border-radius: 2px 2px 0 0; }
+}
+[data-palette='clareira'] .bar.accent > i { background: var(--accent); }
+@media (max-width: 820px) {
+  /* item ativo da barra inferior com um traço cor de chama, como no Estudei */
+  [data-palette='clareira'] .mobile-nav button { position: relative; }
+  [data-palette='clareira'] .mobile-nav button.on::after {
+    content: ''; position: absolute; left: 22%; right: 22%; bottom: -6px; height: 3px; border-radius: 3px 3px 0 0; background: var(--accent);
+  }
 }
