@@ -23,6 +23,7 @@ export function emptyData(): Data {
     cycles: {},
     events: {},
     goals: {},
+    devices: {},
     settings: { updatedAt: 0, reviewIntervals: DEFAULT_INTERVALS, weeklyGoalMin: 0, weeklyQuestionsGoal: 0 },
   }
 }
@@ -331,15 +332,15 @@ export function live<T extends { deleted?: boolean }>(rec: Record<string, T>): T
 
 export function getData(): Data {
   const s = useStore.getState()
-  return { subjects: s.subjects, topics: s.topics, plans: s.plans, logs: s.logs, reviews: s.reviews, cycles: s.cycles, events: s.events, goals: s.goals, settings: s.settings }
+  return { subjects: s.subjects, topics: s.topics, plans: s.plans, logs: s.logs, reviews: s.reviews, cycles: s.cycles, events: s.events, goals: s.goals, devices: s.devices, settings: s.settings }
 }
 
 /** Mescla dois estados por entidade, vencendo a versão mais recente (usado na sincronização) */
 export function mergeData(a: Data, b: Data): Data {
   const out = emptyData()
   for (const c of COLLECTIONS) {
-    const merged: Record<string, { updatedAt: number }> = { ...(a[c] as Record<string, { updatedAt: number }>) }
-    for (const [id, item] of Object.entries(b[c] as Record<string, { updatedAt: number }>)) {
+    const merged: Record<string, { updatedAt: number }> = { ...((a[c] ?? {}) as Record<string, { updatedAt: number }>) }
+    for (const [id, item] of Object.entries((b[c] ?? {}) as Record<string, { updatedAt: number }>)) {
       if (!merged[id] || (item.updatedAt ?? 0) > (merged[id].updatedAt ?? 0)) merged[id] = item
     }
     ;(out as unknown as Record<string, unknown>)[c] = merged

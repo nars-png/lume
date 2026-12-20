@@ -45,6 +45,19 @@ A pasta `dist/` pode ser publicada de graça no GitHub Pages, Netlify ou Cloudfl
 
 Como funciona: cada aparelho guarda tudo localmente e funciona offline. Com login, cada alteração é enviada alguns segundos depois; ao abrir o app ou voltar a ele, os dados da nuvem são mesclados com os locais, item por item, vencendo a alteração mais recente. A URL e a chave também podem ir no build por variáveis `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` (assim ninguém precisa colar nada).
 
+## Notificações (metas e revisões do dia)
+
+Em *Ajustes → Notificações*, cada aparelho escolhe a hora do **resumo do dia** (metas, revisões e lembretes de hoje) e do **lembrete do que falta** (só chega se ainda houver meta ou revisão pendente). Funcionam com o Lume fechado, no Android (Firefox ou Chrome) e no computador (com o navegador aberto em segundo plano).
+
+Como funciona: o navegador cria uma inscrição de notificações que é salva junto com os dados (coleção `devices`). O workflow `.github/workflows/notificacoes.yml` roda de hora em hora, lê os dados no Supabase e envia a mensagem certa para cada aparelho cuja hora chegou (`scripts/notificacoes.ts`, textos em `src/lib/notify.ts`). Precisa de login no Lume.
+
+Configuração (uma vez), em *GitHub → Settings → Secrets and variables → Actions → New repository secret*:
+
+- `SUPABASE_SECRET_KEY`: no Supabase, *Project Settings → API Keys → Secret keys* (ou a antiga `service_role`).
+- `VAPID_PRIVATE_KEY`: chave privada que forma par com `VITE_VAPID_PUBLIC_KEY` do `.env.production` (gerar um par novo: `npx web-push generate-vapid-keys`).
+
+Teste: *Actions → Notificações → Run workflow* com “forçar” = `resumo` envia o resumo agora para todos os aparelhos ativos.
+
 ## Código
 
 - `src/types.ts` — modelo de dados (Subject, Topic, Plan, StudyLog, Review, Cycle, CalEvent)
@@ -52,4 +65,5 @@ Como funciona: cada aparelho guarda tudo localmente e funciona offline. Com logi
 - `src/lib/stats.ts` — escopo de cada plano e cálculos
 - `src/lib/parseEdital.ts` — leitor do conteúdo programático; `src/lib/match.ts` — similaridade entre tópicos
 - `src/lib/sync.ts` — Supabase (login e sincronização)
+- `src/lib/push.ts`, `public/push-sw.js`, `scripts/notificacoes.ts` — notificações
 - `src/pages/*` — telas
