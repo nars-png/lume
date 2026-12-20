@@ -11,7 +11,7 @@ export default defineConfig(({ mode }) => ({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg'],
+      includeAssets: ['icon.svg', 'favicon.ico', 'favicon-32.png', 'apple-touch-icon.png'],
       // push-sw.js recebe as notificações (metas e revisões do dia) mesmo com o app fechado
       workbox: { importScripts: ['push-sw.js'] },
       manifest: {
