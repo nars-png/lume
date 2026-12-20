@@ -58,6 +58,8 @@ export interface StudyLog extends Base {
   reviewId?: ID
   /** meta do calendário que este estudo cumpriu */
   goalId?: ID
+  /** quando o estudo foi registrado (ms). Registros antigos não têm. */
+  createdAt?: number
 }
 
 export type ReviewStatus = 'pendente' | 'feita' | 'ignorada'
@@ -92,6 +94,13 @@ export interface CalEvent extends Base {
   kind: 'prova' | 'lembrete'
   planId?: ID
   done?: boolean
+  /** hora no formato HH:MM (opcional) */
+  time?: string
+  note?: string
+  /** avisar com som e notificação na data e hora (precisa de `time`) */
+  notify?: boolean
+  /** quando o robô das notificações já avisou (ms), para não repetir */
+  notifiedAt?: number
 }
 
 export type GoalKind = 'estudo' | 'questoes' | 'revisao' | 'resumo' | 'especial'

@@ -14,6 +14,9 @@ self.addEventListener('push', (event) => {
       icon: 'icon-192.png',
       badge: 'icon-192.png',
       lang: 'pt-BR',
+      requireInteraction: !!msg.requireInteraction,
+      renotify: !!msg.requireInteraction,
+      vibrate: [200, 100, 200],
       data: { url: msg.url || './#inicio' },
     })
   )

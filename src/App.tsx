@@ -6,6 +6,7 @@ import { useData } from './hooks'
 import { Icon, Logo } from './components/Icon'
 import { StudyForm } from './components/StudyForm'
 import { Timer } from './components/Timer'
+import { ReminderAlarms } from './components/Reminders'
 import { useSyncStatus } from './lib/sync'
 import Home from './pages/Home'
 import Plans from './pages/Plans'
@@ -119,6 +120,7 @@ export default function App() {
         <main className="content">
           <PageView page={page} />
         </main>
+        <ReminderAlarms />
       </div>
 
       <nav className="mobile-nav">

@@ -229,7 +229,7 @@ export const useStore = create<Store>()(
           const s = get()
           const isNew = !l.id
           const id = l.id ?? uid()
-          put('logs', { ...(l as StudyLog), id })
+          put('logs', { ...(l as StudyLog), id, ...(isNew && !l.createdAt ? { createdAt: Date.now() } : {}) })
           if (l.reviewId) {
             const r = s.reviews[l.reviewId]
             if (r && r.status !== 'feita') {

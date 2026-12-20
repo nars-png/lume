@@ -9,10 +9,11 @@ import { addDays, diffDays, fmtDate, fmtMin, startOfWeek, today, WEEKDAYS, parse
 import { editalProgress, scopedLogs, streak, totals, sumBy, planSubjectOf } from '../lib/stats'
 import { cycleProgress } from './Cycle'
 import { TodayPanel, goalsInScope } from '../components/Goals'
+import { RemindersCard } from '../components/Reminders'
 import { WeeklyGoalsModal } from '../components/WeeklyGoals'
 import { weeklyTargets } from '../lib/weekly'
 import { quoteOfDay } from '../lib/quotes'
-import { bestStreak, minutesByDay } from '../lib/consistency'
+import { bestStreak, dayMarks, minutesByDay } from '../lib/consistency'
 
 export default function Home() {
   const { data, scope } = useScope()
@@ -42,7 +43,8 @@ export default function Home() {
   const [weeklyOpen, setWeeklyOpen] = useState(false)
   const setStatsTab = useUI((s) => s.setStatsTab)
   const quote = quoteOfDay(t)
-  const record = bestStreak(minutesByDay(logs))
+  const studiedDays = useMemo(() => minutesByDay(logs), [logs])
+  const record = bestStreak(studiedDays)
   const scopedGoals = goalsInScope(data, scope)
   const target = weeklyTargets(data.settings, scopedGoals, logs, wk, t)
   const autoTarget = weeklyTargets({ ...data.settings, weeklyGoalMode: 'auto' }, scopedGoals, logs, wk, t)
@@ -102,12 +104,16 @@ export default function Home() {
         <div className="small" style={{ marginBottom: 10 }}>
           <Icon name="flame" size={15} /> <b>{st} {st === 1 ? 'dia seguido' : 'dias seguidos'}</b>. Seu recorde é de <b>{record} {record === 1 ? 'dia' : 'dias'}</b>.
         </div>
-        <div className="streak">
-          {Array.from({ length: 30 }, (_, i) => {
-            const d = addDays(t, i - 29)
+        <div className="streak marks">
+          {dayMarks(studiedDays, t, 30, data.settings.restDays ?? []).map(({ date: d, mark }) => {
             const m = byDay[d] ?? 0
-            const lvl = m === 0 ? '' : m < 60 ? 'l1' : m < 150 ? 'l2' : 'l3'
-            return <i key={d} className={lvl} title={`${fmtDate(d)}: ${fmtMin(m)}`} />
+            const tip = mark === 'ok' ? `${fmtDate(d)}: estudou ${fmtMin(m)}` : mark === 'miss' ? `${fmtDate(d)}: sem estudo` : mark === 'rest' ? `${fmtDate(d)}: folga` : fmtDate(d)
+            return (
+              <i key={d} className={mark + (d === t ? ' today' : '')} title={tip}>
+                {mark === 'ok' && <Icon name="check" size={13} />}
+                {mark === 'miss' && <Icon name="x" size={11} />}
+              </i>
+            )
           })}
         </div>
       </div>
@@ -154,6 +160,7 @@ export default function Home() {
           </div>
         </div>
         <div className="stack">
+          <RemindersCard />
           <div className="card">
             <span className="label">Próxima prova</span>
             {nextExam ? (
