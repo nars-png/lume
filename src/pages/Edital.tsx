@@ -3,7 +3,8 @@ import { useScope } from '../hooks'
 import { useStore, live } from '../store'
 import { useUI } from '../uiStore'
 import { Icon } from '../components/Icon'
-import { Bar, Modal, PctTag, QStat, SubjectChip, Empty } from '../components/ui'
+import { Bar, Modal, PctTag, QStat, RelChip, SubjectChip, Empty } from '../components/ui'
+import { fmtRel, hasRelevance, paretoSummary, paretoTiers, rowRelevance, rowTier, sortRowsByRelevance, subjectRelevance } from '../lib/relevance'
 import { ImportEdital } from '../components/ImportEdital'
 import { LinkTopic } from '../components/LinkTopic'
 import { editalProgress, scopedLogs, totals, planSubjectOf } from '../lib/stats'
@@ -38,10 +39,10 @@ export default function Edital() {
   return <PlanEdital data={data} scope={scope} plan={scope.plan} />
 }
 
-type Filter = 'todos' | 'pendentes' | 'concluidos'
-type SubjSort = 'edital' | 'nome' | 'avanco' | 'desempenho'
+type Filter = 'todos' | 'relevantes' | 'pendentes' | 'concluidos'
+type SubjSort = 'edital' | 'relevancia' | 'nome' | 'avanco' | 'desempenho'
 type SubjFilter = 'todas' | 'pendentes' | 'nao-iniciadas' | 'abaixo'
-const SORT_LABEL: Record<SubjSort, string> = { edital: 'Ordem do edital', nome: 'Nome', avanco: 'Menor avanço', desempenho: 'Pior desempenho' }
+const SORT_LABEL: Record<SubjSort, string> = { edital: 'Ordem do edital', relevancia: 'Mais cobrados primeiro', nome: 'Nome', avanco: 'Menor avanço', desempenho: 'Pior desempenho' }
 const SFILTER_LABEL: Record<SubjFilter, string> = { todas: 'Todas', pendentes: 'Com tópicos pendentes', 'nao-iniciadas': 'Não iniciadas', abaixo: 'Desempenho abaixo do mínimo' }
 const pref = <T extends string>(k: string, d: T) => (localStorage.getItem(k) as T) || d
 
@@ -82,6 +83,9 @@ function PlanEdital({ data, scope, plan }: { data: Data; scope: Scope; plan: Pla
     return m
   }, [logs])
   const prog = editalProgress(data, scope)
+  const relOn = hasRelevance(plan)
+  const tiers = useMemo(() => paretoTiers(data, plan), [data, plan])
+  const pareto = useMemo(() => paretoSummary(data, plan), [data, plan])
   const subjInfo = useMemo(
     () =>
       plan.subjects
@@ -89,7 +93,7 @@ function PlanEdital({ data, scope, plan }: { data: Data; scope: Scope; plan: Pla
         .map((ps, idx) => {
           const tt = totals(logs.filter((l) => planSubjectOf(data, scope, l) === ps.subjectId))
           const pr = editalProgress(data, scope, ps.subjectId)
-          return { ps, idx, name: data.subjects[ps.subjectId].name, tt, pr }
+          return { ps, idx, name: data.subjects[ps.subjectId].name, tt, pr, rel: subjectRelevance(data, plan, ps.subjectId) }
         }),
     [plan, data, scope, logs]
   )
@@ -101,6 +105,7 @@ function PlanEdital({ data, scope, plan }: { data: Data; scope: Scope; plan: Pla
       sort === 'nome' ? a.name.localeCompare(b.name, 'pt-BR')
       : sort === 'avanco' ? a.pr.pct - b.pr.pct || a.idx - b.idx
       : sort === 'desempenho' ? (a.tt.pct ?? 101) - (b.tt.pct ?? 101) || a.idx - b.idx
+      : sort === 'relevancia' ? (b.rel ?? -1) - (a.rel ?? -1) || a.idx - b.idx
       : a.idx - b.idx
     )
   const allOpen = shownSubjects.length > 0 && shownSubjects.every((x) => open[x.ps.subjectId])
@@ -118,6 +123,16 @@ function PlanEdital({ data, scope, plan }: { data: Data; scope: Scope; plan: Pla
           <b style={{ fontSize: '1.6rem' }}>{prog.pct}%</b>
         </div>
         <div className="mt"><Bar pct={prog.pct} kind="ok" /></div>
+        {relOn && pareto.top > 0 && (
+          <div className="mt pareto small">
+            <Icon name="flame" size={16} />
+            <span>
+              <b>{pareto.top}</b> de {pareto.total} tópicos ({pareto.pct}%) concentram 80% das questões das provas anteriores. Você já concluiu <b>{pareto.done}</b> deles.
+            </span>
+            {filter !== 'relevantes' && <button className="btn sm ghost" onClick={() => setFilter('relevantes')}>Ver só esses</button>}
+          </div>
+        )}
+        {plan.relevanceSource && relOn && <div className="xs muted" style={{ marginTop: 4 }}>Fonte: {plan.relevanceSource}</div>}
       </div>
 
       <div className="row wrap" style={{ gap: 14, alignItems: 'flex-end' }}>
@@ -144,9 +159,9 @@ function PlanEdital({ data, scope, plan }: { data: Data; scope: Scope; plan: Pla
 
       <div className="row wrap between">
         <div className="tabs">
-          {(['todos', 'pendentes', 'concluidos'] as Filter[]).map((f) => (
-            <button key={f} className={filter === f ? 'on' : ''} onClick={() => setFilter(f)}>
-              {f === 'todos' ? 'Todos' : f === 'pendentes' ? 'Pendentes' : 'Concluídos'}
+          {(['todos', 'relevantes', 'pendentes', 'concluidos'] as Filter[]).filter((f) => f !== 'relevantes' || relOn).map((f) => (
+            <button key={f} className={filter === f ? 'on' : ''} onClick={() => setFilter(f)} title={f === 'relevantes' ? 'Só os tópicos que somam 80% das questões (princípio de Pareto)' : undefined}>
+              {f === 'todos' ? 'Todos' : f === 'relevantes' ? <><Icon name="flame" size={13} /> Mais cobrados</> : f === 'pendentes' ? 'Pendentes' : 'Concluídos'}
             </button>
           ))}
         </div>
@@ -177,16 +192,19 @@ function PlanEdital({ data, scope, plan }: { data: Data; scope: Scope; plan: Pla
       {shownSubjects.length === 0 && plan.subjects.length > 0 && (
         <div className="card"><Empty title="Nenhuma disciplina neste filtro"><button className="btn" onClick={() => setSFilter('todas')}>Mostrar todas</button></Empty></div>
       )}
-      {shownSubjects.map(({ ps, tt, pr }) => {
+      {shownSubjects.map(({ ps, tt, pr, rel }) => {
         const s = data.subjects[ps.subjectId]
-        const rows = subjectTree(data, scope, ps.subjectId)
+        const tree = subjectTree(data, scope, ps.subjectId)
+        const rows = relOn && sort === 'relevancia' ? sortRowsByRelevance(plan, tree) : tree
+        const showRel = relOn || editing
         const isOpen = open[ps.subjectId] ?? false
         const collapsed = new Set<ID>()
         return (
-          <div key={ps.subjectId} className={'subj' + (editing ? ' editing' : '')}>
+          <div key={ps.subjectId} className={'subj' + (editing ? ' editing' : '') + (showRel ? ' has-rel' : '')}>
             <div className="subj-h" onClick={() => setOpen({ ...open, [ps.subjectId]: !isOpen })}>
               <SubjectChip name={s.name} color={s.color} />
               <b className="grow">{s.name}</b>
+              {rel != null && rel > 0 && <span className="tag warn rel-s" title="Parte das questões das provas anteriores que caiu nesta disciplina"><Icon name="flame" size={11} /> {fmtRel(rel)}</span>}
               {tt.qTotal > 0 && <span className="small muted hide-m">{tt.qRight} / {tt.qTotal} questões</span>}
               <span onClick={(e) => e.stopPropagation()}>{tt.qTotal > 0 ? <QStat right={tt.qRight} total={tt.qTotal} compact /> : <PctTag pct={null} />}</span>
               <div className="hide-m" style={{ width: 110 }}><Bar pct={pr.pct} color={s.color} /></div>
@@ -204,6 +222,7 @@ function PlanEdital({ data, scope, plan }: { data: Data; scope: Scope; plan: Pla
                 <div className="trow head">
                   <span />
                   <span>Tópico</span>
+                  {showRel && <span className="num" title="% das questões das provas anteriores (TEC)">Relevância</span>}
                   <span className="num">Questões</span>
                   <span className="num hide-m">Último</span>
                   <span className="num hide-m">Tempo</span>
@@ -224,6 +243,7 @@ function PlanEdital({ data, scope, plan }: { data: Data; scope: Scope; plan: Pla
                   const tot = totals(tl)
                   const last = tl.reduce<string | null>((a, l) => (!a || l.date > a ? l.date : a), null)
                   const shared = plansWithTopic(data, t.id)
+                  if (filter === 'relevantes' && (rowTier(tiers, rows, r) ?? 0) < 2) return null
                   if (filter === 'pendentes' && isDone) return null
                   if (filter === 'concluidos' && !isDone && !childIds.some((id) => data.topics[id]?.done)) return null
                   return (
@@ -261,6 +281,38 @@ function PlanEdital({ data, scope, plan }: { data: Data; scope: Scope; plan: Pla
                           <span className="tag warn" title={`Também em: ${shared.filter((n) => n !== plan.name).join(', ')}`}><Icon name="link" size={11} /> {shared.length}</span>
                         )}
                       </div>
+                      {showRel && (
+                        <span className="num">
+                          {editing ? (
+                            <input
+                              className="in rel-in"
+                              type="number"
+                              min={0}
+                              max={100}
+                              step={0.1}
+                              placeholder="%"
+                              title="% das questões das provas anteriores que caíram neste tópico"
+                              defaultValue={plan.relevance?.[t.id] ?? ''}
+                              onBlur={(e) => {
+                                const raw = e.target.value.replace(',', '.').trim()
+                                const cur = plan.relevance?.[t.id]
+                                const relevance = { ...(plan.relevance ?? {}) }
+                                if (raw === '') {
+                                  if (cur == null) return
+                                  delete relevance[t.id]
+                                } else {
+                                  const v = Math.max(0, Math.min(100, Number(raw)))
+                                  if (!Number.isFinite(v) || v === cur) return
+                                  relevance[t.id] = v
+                                }
+                                st.savePlan({ ...plan, relevance })
+                              }}
+                            />
+                          ) : (
+                            <RelChip value={rowRelevance(plan, rows, r)} tier={rowTier(tiers, rows, r)} source={plan.relevanceSource} />
+                          )}
+                        </span>
+                      )}
                       <span className="num"><QStat right={tot.qRight} total={tot.qTotal} /></span>
                       <span className="num hide-m muted">{last ? fmtDate(last) : '—'}</span>
                       <span className="num hide-m">{tot.minutes ? fmtMin(tot.minutes) : <span className="muted">—</span>}</span>

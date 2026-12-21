@@ -582,3 +582,30 @@ select option { font-family: var(--sans); font-size: 0.92rem; }
 .recharts-default-tooltip .recharts-tooltip-item::before { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--tip-ink) 70%, transparent); }
 .recharts-default-tooltip .recharts-tooltip-item-separator { display: none; }
 .recharts-default-tooltip .recharts-tooltip-item-name:not(:empty)::after { content: ': '; }
+
+/* Relevância (Pareto) no edital */
+.rel { position: relative; display: inline-flex; align-items: center; gap: 5px; cursor: default; outline: none; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.rel .fl { display: inline-flex; gap: 0; }
+.rel .fl svg { color: var(--line); }
+.rel .fl svg.on { color: var(--accent); }
+.rel .fl svg.on path { fill: var(--accent-soft); }
+.rel.t3 .fl svg.on path { fill: var(--accent); }
+.rel.t0 .rp, .rel.t1 .rp { color: var(--muted); }
+.rel.t3 .rp { font-weight: 700; }
+.rel > .tip { display: none; position: absolute; bottom: calc(100% + 8px); right: 0; z-index: 30; background: var(--ink); color: var(--card); border-radius: 10px; padding: 10px 12px; font-size: 0.8rem; flex-direction: column; gap: 3px; width: 250px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); text-align: left; white-space: normal; }
+.rel > .tip .src { opacity: 0.7; margin-top: 4px; }
+.rel > .tip::after { content: ''; position: absolute; top: 100%; right: 22px; border: 6px solid transparent; border-top-color: var(--ink); }
+.rel:hover > .tip, .rel:focus > .tip { display: flex; }
+.subj.has-rel .trow { grid-template-columns: 28px minmax(0, 1fr) 96px 90px 80px 80px 64px; }
+.subj.has-rel.editing .trow { grid-template-columns: 28px minmax(0, 1fr) 96px 90px 80px 80px 104px; }
+.rel-in { width: 72px; padding: 4px 6px; font-size: 0.82rem; text-align: right; }
+.subj-h .rel-s { display: inline-flex; align-items: center; gap: 3px; }
+.pareto { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pareto > svg { flex-shrink: 0; }
+.pareto > span { flex: 1 1 260px; }
+.pareto svg { color: var(--accent); }
+@media (max-width: 820px) {
+  .subj.has-rel .trow, .subj.has-rel.editing .trow { grid-template-columns: 24px minmax(0, 1fr) auto auto auto; }
+  .rel .rp { display: none; }
+  .rel > .tip { right: -40px; }
+}

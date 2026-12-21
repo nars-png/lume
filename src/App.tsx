@@ -9,7 +9,8 @@ import { Timer } from './components/Timer'
 import { ReminderAlarms } from './components/Reminders'
 import { HoverTip } from './components/HoverTip'
 import { useSync, useSyncStatus } from './lib/sync'
-import { GRAMATICA_FIX, gramaticaFix } from './lib/fixes'
+import { GRAMATICA_FIX, RELEVANCIA_FIX, gramaticaFix, relevanceFix } from './lib/fixes'
+import { TEC_RELEVANCE } from './lib/relevanceData'
 import Home from './pages/Home'
 import Plans from './pages/Plans'
 import Edital from './pages/Edital'
@@ -85,6 +86,17 @@ export default function App() {
     const st = useStore.getState()
     st.moveTopic(m)
     st.updateSettings({ fixes: [...(data.settings.fixes ?? []), GRAMATICA_FIX] })
+  }, [data, syncState.status, syncState.lastSync])
+
+  // relevância dos tópicos (cadernos do TEC) nos planos jurídicos: aplica uma vez, depois de baixar da nuvem
+  useEffect(() => {
+    const ready = syncState.status === 'off' || syncState.status === 'signed-out' || !!syncState.lastSync
+    if (!ready || data.settings.fixes?.includes(RELEVANCIA_FIX)) return
+    // só marca como feita quando os planos jurídicos já existem neste aparelho
+    if (!Object.keys(TEC_RELEVANCE).some((id) => data.plans[id] && !data.plans[id].deleted)) return
+    const st = useStore.getState()
+    relevanceFix(data, TEC_RELEVANCE).forEach((p) => st.savePlan(p))
+    st.updateSettings({ fixes: [...(st.settings.fixes ?? []), RELEVANCIA_FIX] })
   }, [data, syncState.status, syncState.lastSync])
 
   const navBtn = (n: (typeof NAV)[number]): ReactNode => (

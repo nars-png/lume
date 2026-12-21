@@ -41,6 +41,11 @@ export interface Plan extends Base {
   createdAt: string
   subjects: PlanSubject[]
   archived?: boolean
+  /** relevância de cada tópico neste plano: % das questões das provas anteriores que caíram nele
+   * (cadernos do TEC). Fica no plano porque o mesmo tópico pesa diferente em cada concurso. */
+  relevance?: Record<ID, number>
+  /** de onde veio a relevância, ex.: "TEC · Advogado da União 2015–2023 (261 questões)" */
+  relevanceSource?: string
 }
 
 export type StudyType = 'teoria' | 'questoes' | 'revisao' | 'leitura' | 'videoaula'
