@@ -1,5 +1,5 @@
 // Correções pontuais nos dados, aplicadas uma vez (marcadas em settings.fixes, que sincroniza).
-import type { Data, ID, Topic } from '../types'
+import type { Data, ID, Plan, Topic } from '../types'
 import type { Move } from './move'
 
 const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
@@ -25,4 +25,27 @@ export function gramaticaFix(data: Data): Move | null {
     }
   }
   return null
+}
+
+/** 21/12/2026: relevância dos tópicos (% das questões nos cadernos do TEC) nos planos jurídicos.
+ * Preenche só os tópicos que ainda não têm valor, então o que ela editar à mão continua valendo. */
+export const RELEVANCIA_FIX = 'relevancia-tec-2026-12'
+
+export function relevanceFix(data: Data, table: Record<string, { source: string; values: Record<string, number> }>): Plan[] {
+  const out: Plan[] = []
+  for (const [pid, src] of Object.entries(table)) {
+    const plan = data.plans[pid]
+    if (!plan || plan.deleted) continue
+    const inPlan = new Set(plan.subjects.flatMap((ps) => ps.topicIds))
+    const relevance = { ...(plan.relevance ?? {}) }
+    let changed = false
+    for (const [tid, v] of Object.entries(src.values)) {
+      if (!inPlan.has(tid) || relevance[tid] != null) continue
+      relevance[tid] = v
+      changed = true
+    }
+    if (!changed) continue
+    out.push({ ...plan, relevance, relevanceSource: plan.relevanceSource ?? src.source })
+  }
+  return out
 }

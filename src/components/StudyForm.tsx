@@ -4,6 +4,7 @@ import { useStore, live } from '../store'
 import { useScope, useSubjectsInScope } from '../hooks'
 import { Modal } from './ui'
 import { TopicSelect } from './TopicSelect'
+import { Picker } from './Picker'
 import { Icon } from './Icon'
 import { fmtDate, today } from '../lib/date'
 import { plansWithTopic } from '../lib/tree'
@@ -107,23 +108,20 @@ export function StudyForm() {
       </div>
       <label className="field">
         <span>Disciplina</span>
-        <select
-          className="in"
-          value={subjectId ?? ''}
-          onChange={(e) => {
-            setSubjectId(e.target.value || null)
+        <Picker
+          value={subjectId}
+          options={subjList.map((s) => ({ value: s.id, label: s.name }))}
+          onChange={(v) => {
+            setSubjectId(v)
             setTopicId(null)
           }}
-        >
-          {!subjList.length && <option value="">Cadastre uma disciplina primeiro</option>}
-          {subjList.map((s) => (
-            <option key={s.id} value={s.id}>{s.name}</option>
-          ))}
-        </select>
+          placeholder={subjList.length ? 'Escolha a disciplina' : 'Cadastre uma disciplina primeiro'}
+          searchPlaceholder="Buscar disciplina"
+        />
       </label>
       <label className="field">
         <span>Tópico</span>
-        <TopicSelect data={data} scope={scope} subjectId={subjectId} value={topicId} onChange={setTopicId} />
+        <TopicSelect data={data} scope={scope} subjectId={subjectId} value={topicId} onChange={setTopicId} allowCreate />
       </label>
       {topicId && (
         <div className="done-ask">

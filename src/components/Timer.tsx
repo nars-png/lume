@@ -5,6 +5,7 @@ import { useUI } from '../uiStore'
 import { useScope, useSubjectsInScope } from '../hooks'
 import { Icon } from './Icon'
 import { TopicSelect } from './TopicSelect'
+import { Picker } from './Picker'
 import { fmtClock } from '../lib/date'
 import { elapsedOf, nextPhase, phaseMs } from '../lib/timer'
 import { showNow } from '../lib/push'
@@ -188,13 +189,15 @@ export function Timer() {
 
           {!onBreak && (
             <>
-              <select className="in" value={timer.subjectId ?? ''} onChange={(e) => setTimer({ subjectId: e.target.value || null, topicId: null })}>
-                <option value="">Disciplina (opcional)</option>
-                {subjects.map((s) => (
-                  <option key={s.id} value={s.id}>{s.name}</option>
-                ))}
-              </select>
-              {timer.subjectId && <TopicSelect data={data} scope={scope} subjectId={timer.subjectId} value={timer.topicId} onChange={(t) => setTimer({ topicId: t })} />}
+              <Picker
+                value={timer.subjectId}
+                options={subjects.map((s) => ({ value: s.id, label: s.name }))}
+                onChange={(v) => setTimer({ subjectId: v, topicId: null })}
+                placeholder="Disciplina (opcional)"
+                emptyLabel="Sem disciplina"
+                searchPlaceholder="Buscar disciplina"
+              />
+              {timer.subjectId && <TopicSelect data={data} scope={scope} subjectId={timer.subjectId} value={timer.topicId} onChange={(t) => setTimer({ topicId: t })} allowCreate />}
             </>
           )}
 
