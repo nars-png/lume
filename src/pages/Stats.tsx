@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useUI } from '../uiStore'
 import Consistency from './Consistency'
-import { BarChart, Bar as RBar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell, CartesianGrid } from 'recharts'
+import { BarChart, Bar as RBar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell, CartesianGrid, ComposedChart, Legend } from 'recharts'
 import { useColors, useScope } from '../hooks'
 import { live } from '../store'
 import { Bar, PctTag, Empty } from '../components/ui'
@@ -72,6 +72,19 @@ function Performance() {
     })
     .filter((x) => x.t.qTotal > 0)
     .sort((a, b) => (a.t.pct ?? 0) - (b.t.pct ?? 0))
+  // avanço no edital: por disciplina (acumulado) e ao longo do tempo (concluídos por dia + total acumulado)
+  const planSubjIds = scope.plan ? scope.plan.subjects.map((ps) => ps.subjectId) : live(data.subjects).map((x) => x.id)
+  const advBySubj = planSubjIds
+    .map((sid) => ({ s: data.subjects[sid], p: editalProgress(data, scope, sid) }))
+    .filter((x) => x.s && !x.s.deleted && x.p.total > 0)
+    .sort((a, b) => b.p.pct - a.p.pct || a.s.name.localeCompare(b.s.name))
+  const doneTopics = countableTopics(data, scope).filter((x) => x.done && x.doneAt)
+  const doneByDay = sumBy(doneTopics, (x) => x.doneAt!.slice(0, 10), () => 1)
+  let acc = doneTopics.filter((x) => x.doneAt!.slice(0, 10) < from).length
+  const advSeries = days.map((d) => {
+    acc += doneByDay[d] ?? 0
+    return { d: fmtDate(d), n: doneByDay[d] ?? 0, acc }
+  })
   const errTotal = byTopic.reduce((a, x) => a + (x.t.qTotal - x.t.qRight), 0)
   const top3 = [...byTopic].sort((a, b) => b.t.qTotal - b.t.qRight - (a.t.qTotal - a.t.qRight)).slice(0, 3)
   const top3err = top3.reduce((a, x) => a + (x.t.qTotal - x.t.qRight), 0)
@@ -167,6 +180,39 @@ function Performance() {
               </div>
             ))}
             {!bySubj.some((x) => x.t.qTotal) && <div className="small muted">Registre questões para ver o desempenho.</div>}
+          </div>
+        </div>
+      </div>
+
+      <div className="grid g2">
+        <div className="card">
+          <div className="row between"><span className="label">Avanço no edital por disciplina</span><span className="xs muted">Acumulado</span></div>
+          <div className="mt">
+            {advBySubj.map((x) => (
+              <div key={x.s.id} className="row small" style={{ padding: '6px 0' }} title={`${x.s.name}\n${x.p.done} de ${x.p.total} tópicos concluídos`}>
+                <span style={{ width: '38%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} className="grow">{x.s.name}</span>
+                <div style={{ width: '40%' }}><Bar pct={x.p.pct} color={x.s.color} /></div>
+                <b style={{ width: 48, textAlign: 'right' }}>{x.p.pct}%</b>
+              </div>
+            ))}
+            {!advBySubj.length && <div className="small muted">Monte um plano com tópicos para ver o avanço.</div>}
+          </div>
+        </div>
+        <div className="card">
+          <div className="row between"><span className="label">Avanço no edital ao longo do tempo</span><span className="xs muted">Concluídos por dia e no acumulado</span></div>
+          <div style={{ height: 240, marginTop: 10 }}>
+            <ResponsiveContainer>
+              <ComposedChart data={advSeries} margin={{ left: -20, right: -12 }}>
+                <CartesianGrid vertical={false} stroke="var(--line)" />
+                <XAxis dataKey="d" fontSize={10} tickLine={false} axisLine={false} minTickGap={16} />
+                <YAxis yAxisId="n" fontSize={10} tickLine={false} axisLine={false} allowDecimals={false} />
+                <YAxis yAxisId="acc" orientation="right" fontSize={10} tickLine={false} axisLine={false} allowDecimals={false} />
+                <Tooltip cursor={{ fill: 'var(--soft)' }} formatter={(v, n) => [`${v} ${Number(v) === 1 ? 'tópico' : 'tópicos'}`, n === 'n' ? 'Concluídos no dia' : 'Total acumulado']} />
+                <Legend iconType="circle" iconSize={8} formatter={(v) => <span className="xs" style={{ color: 'var(--muted)' }}>{v === 'n' ? 'Concluídos no período' : 'Total acumulado'}</span>} />
+                <RBar yAxisId="n" dataKey="n" fill={col.c1} radius={[4, 4, 0, 0]} />
+                <Line yAxisId="acc" dataKey="acc" stroke={col.c3} strokeWidth={2} dot={false} type="monotone" />
+              </ComposedChart>
+            </ResponsiveContainer>
           </div>
         </div>
       </div>

@@ -5,7 +5,7 @@ import { useUI } from '../uiStore'
 import { useStore, live } from '../store'
 import { Icon } from '../components/Icon'
 import { Bar, PctTag, Empty } from '../components/ui'
-import { addDays, diffDays, fmtDate, fmtMin, startOfWeek, today, WEEKDAYS, parseISO } from '../lib/date'
+import { addDays, diffDays, fmtDate, fmtMin, longWeekday, startOfWeek, today, WEEKDAYS, parseISO } from '../lib/date'
 import { editalProgress, scopedLogs, streak, totals, sumBy, planSubjectOf } from '../lib/stats'
 import { cycleProgress } from './Cycle'
 import { TodayPanel, goalsInScope } from '../components/Goals'
@@ -107,7 +107,8 @@ export default function Home() {
         <div className="streak marks">
           {dayMarks(studiedDays, t, 30, data.settings.restDays ?? []).map(({ date: d, mark }) => {
             const m = byDay[d] ?? 0
-            const tip = mark === 'ok' ? `${fmtDate(d)}: estudou ${fmtMin(m)}` : mark === 'miss' ? `${fmtDate(d)}: sem estudo` : mark === 'rest' ? `${fmtDate(d)}: folga` : fmtDate(d)
+            const head = `${longWeekday(d)}, ${fmtDate(d)}`
+            const tip = mark === 'ok' || m > 0 ? `${head}\n${fmtMin(m)} estudados` : mark === 'miss' ? `${head}\nsem estudo` : mark === 'rest' ? `${head}\nfolga` : `${head}\nnada registrado ainda`
             return (
               <i key={d} className={mark + (d === t ? ' today' : '')} title={tip}>
                 {mark === 'ok' && <Icon name="check" size={13} />}

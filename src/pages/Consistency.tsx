@@ -5,7 +5,7 @@ import { Icon } from '../components/Icon'
 import { Empty } from '../components/ui'
 import { goalsInScope } from '../components/Goals'
 import { scopedLogs, streak } from '../lib/stats'
-import { addDays, fmtDate, fmtMin, MONTHS, parseISO, startOfWeek, toISO, today, WEEKDAYS } from '../lib/date'
+import { addDays, fmtDate, fmtMin, MONTHS, parseISO, startOfWeek, toISO, today, WEEKDAYS, longWeekday } from '../lib/date'
 import { bestStreak, byWeekday, lastWeeks, minutesByDay, monthsOfYear, runs } from '../lib/consistency'
 
 const MON = MONTHS.map((m) => m.slice(0, 3))
@@ -90,7 +90,7 @@ export default function Consistency() {
         <div className="heat-wrap" ref={heatRef}>
           <div className="heat" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
             {heat.map((week, c) => week.map((d, r) => (
-              <i key={d} style={{ gridColumn: c + 1, gridRow: r + 1 }} className={d.startsWith(String(year)) ? lvl(studied.get(d) ?? 0) + (d > t ? ' fut' : '') : 'out'} title={`${fmtDate(d, true)}: ${fmtMin(studied.get(d) ?? 0)}`} />
+              <i key={d} style={{ gridColumn: c + 1, gridRow: r + 1 }} className={d.startsWith(String(year)) ? lvl(studied.get(d) ?? 0) + (d > t ? ' fut' : '') : 'out'} title={`${longWeekday(d)}, ${fmtDate(d, true)}\n${fmtMin(studied.get(d) ?? 0)} estudados`} />
             )))}
           </div>
         </div>

@@ -54,3 +54,9 @@ export function relDays(s: string): string {
   if (d === -1) return 'amanhã'
   return d > 0 ? `há ${d} dias` : `em ${-d} dias`
 }
+
+const LONG_WEEKDAYS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado']
+/** "Sexta-feira" */
+export function longWeekday(s: string): string {
+  return LONG_WEEKDAYS[parseISO(s).getDay()]
+}
