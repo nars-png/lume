@@ -21,6 +21,11 @@ function planTopicIds(data: Data, plan: Plan): ID[] {
   return Array.from(new Set(plan.subjects.flatMap((ps) => ps.topicIds))).filter((id) => alive(data, id))
 }
 
+/** como descrever o número: "das questões" ou "da nota" (quando as provas têm pesos diferentes) */
+export function relUnit(plan?: Plan): string {
+  return plan?.relevanceUnit === 'pontos' ? 'da nota' : 'das questões'
+}
+
 export function hasRelevance(plan: Plan): boolean {
   return !!plan.relevance && Object.keys(plan.relevance).length > 0
 }

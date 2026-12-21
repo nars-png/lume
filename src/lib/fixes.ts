@@ -31,7 +31,10 @@ export function gramaticaFix(data: Data): Move | null {
  * Preenche só os tópicos que ainda não têm valor, então o que ela editar à mão continua valendo. */
 export const RELEVANCIA_FIX = 'relevancia-tec-2026-12'
 
-export function relevanceFix(data: Data, table: Record<string, { source: string; values: Record<string, number> }>): Plan[] {
+/** 21/12/2026: relevância do plano UFC (mapa da mina + TEC das provas da UFC + prioridades da professora), em % da nota. */
+export const RELEVANCIA_UFC_FIX = 'relevancia-ufc-2026-12'
+
+export function relevanceFix(data: Data, table: Record<string, { source: string; unit?: 'pontos'; values: Record<string, number> }>): Plan[] {
   const out: Plan[] = []
   for (const [pid, src] of Object.entries(table)) {
     const plan = data.plans[pid]
@@ -45,7 +48,7 @@ export function relevanceFix(data: Data, table: Record<string, { source: string;
       changed = true
     }
     if (!changed) continue
-    out.push({ ...plan, relevance, relevanceSource: plan.relevanceSource ?? src.source })
+    out.push({ ...plan, relevance, relevanceSource: plan.relevanceSource ?? src.source, ...(src.unit && !plan.relevanceUnit ? { relevanceUnit: src.unit } : {}) })
   }
   return out
 }

@@ -9,8 +9,8 @@ import { Timer } from './components/Timer'
 import { ReminderAlarms } from './components/Reminders'
 import { HoverTip } from './components/HoverTip'
 import { useSync, useSyncStatus } from './lib/sync'
-import { GRAMATICA_FIX, RELEVANCIA_FIX, gramaticaFix, relevanceFix } from './lib/fixes'
-import { TEC_RELEVANCE } from './lib/relevanceData'
+import { GRAMATICA_FIX, RELEVANCIA_FIX, RELEVANCIA_UFC_FIX, gramaticaFix, relevanceFix } from './lib/fixes'
+import { TEC_RELEVANCE, UFC_RELEVANCE } from './lib/relevanceData'
 import Home from './pages/Home'
 import Plans from './pages/Plans'
 import Edital from './pages/Edital'
@@ -89,15 +89,18 @@ export default function App() {
     st.updateSettings({ fixes: [...(data.settings.fixes ?? []), GRAMATICA_FIX] })
   }, [data, syncState.status, syncState.lastSync])
 
-  // relevância dos tópicos (cadernos do TEC) nos planos jurídicos: aplica uma vez, depois de baixar da nuvem
+  // relevância dos tópicos (cadernos do TEC nos jurídicos; mapa da mina + TEC na UFC): aplica uma vez, depois de baixar da nuvem
   useEffect(() => {
     const ready = syncState.status === 'off' || syncState.status === 'signed-out' || !!syncState.lastSync
-    if (!ready || data.settings.fixes?.includes(RELEVANCIA_FIX)) return
-    // só marca como feita quando os planos jurídicos já existem neste aparelho
-    if (!Object.keys(TEC_RELEVANCE).some((id) => data.plans[id] && !data.plans[id].deleted)) return
-    const st = useStore.getState()
-    relevanceFix(data, TEC_RELEVANCE).forEach((p) => st.savePlan(p))
-    st.updateSettings({ fixes: [...(st.settings.fixes ?? []), RELEVANCIA_FIX] })
+    if (!ready) return
+    for (const [fix, table] of [[RELEVANCIA_FIX, TEC_RELEVANCE], [RELEVANCIA_UFC_FIX, UFC_RELEVANCE]] as const) {
+      if (data.settings.fixes?.includes(fix)) continue
+      // só marca como feita quando os planos já existem neste aparelho
+      if (!Object.keys(table).some((id) => data.plans[id] && !data.plans[id].deleted)) continue
+      const st = useStore.getState()
+      relevanceFix(data, table).forEach((p) => st.savePlan(p))
+      st.updateSettings({ fixes: [...(useStore.getState().settings.fixes ?? []), fix] })
+    }
   }, [data, syncState.status, syncState.lastSync])
 
   const navBtn = (n: (typeof NAV)[number]): ReactNode => (

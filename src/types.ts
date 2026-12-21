@@ -46,6 +46,8 @@ export interface Plan extends Base {
   relevance?: Record<ID, number>
   /** de onde veio a relevância, ex.: "TEC · Advogado da União 2015–2023 (261 questões)" */
   relevanceSource?: string
+  /** 'pontos' = % da nota (provas com pesos diferentes, ex.: UFC); sem valor = % das questões */
+  relevanceUnit?: 'pontos'
 }
 
 export type StudyType = 'teoria' | 'questoes' | 'revisao' | 'leitura' | 'videoaula'

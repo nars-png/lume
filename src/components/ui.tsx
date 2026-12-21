@@ -88,20 +88,20 @@ export function QStat({ right, total, compact }: { right: number; total: number;
 }
 
 /** Relevância do tópico no plano (Pareto): chamas pela faixa e a % das questões, com balão explicando. */
-export function RelChip({ value, tier, source }: { value: number | null; tier: 0 | 1 | 2 | 3 | null; source?: string }) {
+export function RelChip({ value, tier, source, unit = 'das questões' }: { value: number | null; tier: 0 | 1 | 2 | 3 | null; source?: string; unit?: string }) {
   if (value == null || tier == null) return <span className="muted">—</span>
   const label = tier === 3 ? 'Muito cobrado' : tier === 2 ? 'Cobrado' : tier === 1 ? 'Pouco cobrado' : 'Não caiu'
   const pct = fmtRel(value)
   return (
-    <span className={'rel t' + tier} tabIndex={0} aria-label={`${label}: ${pct} das questões`}>
+    <span className={'rel t' + tier} tabIndex={0} aria-label={`${label}: ${pct} ${unit}`}>
       <span className="fl">
         {[1, 2, 3].map((i) => <Icon key={i} name="flame" size={12} className={i <= tier ? 'on' : ''} />)}
       </span>
       <span className="rp">{pct}</span>
       <span className="tip">
         <b>{label}</b>
-        <span>{tier === 0 ? 'Nenhuma questão nas provas analisadas.' : `${pct} das questões das provas anteriores.`}</span>
-        <span className="xs">{tier === 3 ? 'Está entre os tópicos que somam 50% das questões.' : tier === 2 ? 'Está entre os tópicos que somam 80% das questões.' : tier === 1 ? 'Fica nos 20% restantes: estude depois dos mais cobrados.' : 'Deixe para o pós-edital ou a reta final.'}</span>
+        <span>{tier === 0 ? 'Nenhuma questão nas provas analisadas.' : `${pct} ${unit} nas provas anteriores.`}</span>
+        <span className="xs">{tier === 3 ? `Está entre os tópicos que somam 50% ${unit}.` : tier === 2 ? `Está entre os tópicos que somam 80% ${unit}.` : tier === 1 ? 'Fica nos 20% restantes: estude depois dos mais cobrados.' : 'Deixe para o pós-edital ou a reta final.'}</span>
         {source && <span className="xs src">{source}</span>}
       </span>
     </span>

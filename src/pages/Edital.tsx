@@ -4,7 +4,7 @@ import { useStore, live } from '../store'
 import { useUI } from '../uiStore'
 import { Icon } from '../components/Icon'
 import { Bar, Modal, PctTag, QStat, RelChip, SubjectChip, Empty } from '../components/ui'
-import { fmtRel, hasRelevance, paretoSummary, paretoTiers, rowRelevance, rowTier, sortRowsByRelevance, subjectRelevance } from '../lib/relevance'
+import { fmtRel, hasRelevance, relUnit, paretoSummary, paretoTiers, rowRelevance, rowTier, sortRowsByRelevance, subjectRelevance } from '../lib/relevance'
 import { ImportEdital } from '../components/ImportEdital'
 import { LinkTopic } from '../components/LinkTopic'
 import { editalProgress, scopedLogs, totals, planSubjectOf } from '../lib/stats'
@@ -128,7 +128,7 @@ function PlanEdital({ data, scope, plan }: { data: Data; scope: Scope; plan: Pla
           <div className="mt pareto small">
             <Icon name="flame" size={16} />
             <span>
-              <b>{pareto.top}</b> de {pareto.total} tópicos ({pareto.pct}%) concentram 80% das questões das provas anteriores. Você já concluiu <b>{pareto.done}</b> deles.
+              <b>{pareto.top}</b> de {pareto.total} tópicos ({pareto.pct}%) concentram 80% {relUnit(plan)} das provas anteriores. Você já concluiu <b>{pareto.done}</b> deles.
             </span>
             {filter !== 'relevantes' && <button className="btn sm ghost" onClick={() => setFilter('relevantes')}>Ver só esses</button>}
           </div>
@@ -157,7 +157,7 @@ function PlanEdital({ data, scope, plan }: { data: Data; scope: Scope; plan: Pla
       <div className="row wrap between">
         <div className="tabs">
           {(['todos', 'relevantes', 'pendentes', 'concluidos'] as Filter[]).filter((f) => f !== 'relevantes' || relOn).map((f) => (
-            <button key={f} className={filter === f ? 'on' : ''} onClick={() => setFilter(f)} title={f === 'relevantes' ? 'Só os tópicos que somam 80% das questões (princípio de Pareto)' : undefined}>
+            <button key={f} className={filter === f ? 'on' : ''} onClick={() => setFilter(f)} title={f === 'relevantes' ? `Só os tópicos que somam 80% ${relUnit(plan)} (princípio de Pareto)` : undefined}>
               {f === 'todos' ? 'Todos' : f === 'relevantes' ? <><Icon name="flame" size={13} /> Mais cobrados</> : f === 'pendentes' ? 'Pendentes' : 'Concluídos'}
             </button>
           ))}
@@ -201,7 +201,7 @@ function PlanEdital({ data, scope, plan }: { data: Data; scope: Scope; plan: Pla
             <div className="subj-h" onClick={() => setOpen({ ...open, [ps.subjectId]: !isOpen })}>
               <SubjectChip name={s.name} color={s.color} />
               <b className="grow">{s.name}</b>
-              {rel != null && rel > 0 && <span className="tag warn rel-s" title="Parte das questões das provas anteriores que caiu nesta disciplina"><Icon name="flame" size={11} /> {fmtRel(rel)}</span>}
+              {rel != null && rel > 0 && <span className="tag warn rel-s" title={`Parte ${relUnit(plan)} das provas anteriores que vem desta disciplina`}><Icon name="flame" size={11} /> {fmtRel(rel)}</span>}
               {tt.qTotal > 0 && <span className="small muted hide-m">{tt.qRight} / {tt.qTotal} questões</span>}
               <span onClick={(e) => e.stopPropagation()}>{tt.qTotal > 0 ? <QStat right={tt.qRight} total={tt.qTotal} compact /> : <PctTag pct={null} />}</span>
               <div className="hide-m" style={{ width: 110 }}><Bar pct={pr.pct} color={s.color} /></div>
@@ -219,7 +219,7 @@ function PlanEdital({ data, scope, plan }: { data: Data; scope: Scope; plan: Pla
                 <div className="trow head">
                   <span />
                   <span>Tópico</span>
-                  {showRel && <span className="num" title="% das questões das provas anteriores (TEC)">Relevância</span>}
+                  {showRel && <span className="num" title={`% ${relUnit(plan)} das provas anteriores`}>Relevância</span>}
                   <span className="num">Questões</span>
                   <span className="num hide-m">Último</span>
                   <span className="num hide-m">Tempo</span>
@@ -288,7 +288,7 @@ function PlanEdital({ data, scope, plan }: { data: Data; scope: Scope; plan: Pla
                               max={100}
                               step={0.1}
                               placeholder="%"
-                              title="% das questões das provas anteriores que caíram neste tópico"
+                              title={`% ${relUnit(plan)} das provas anteriores que vem deste tópico`}
                               defaultValue={plan.relevance?.[t.id] ?? ''}
                               onBlur={(e) => {
                                 const raw = e.target.value.replace(',', '.').trim()
@@ -306,7 +306,7 @@ function PlanEdital({ data, scope, plan }: { data: Data; scope: Scope; plan: Pla
                               }}
                             />
                           ) : (
-                            <RelChip value={rowRelevance(plan, rows, r)} tier={rowTier(tiers, rows, r)} source={plan.relevanceSource} />
+                            <RelChip value={rowRelevance(plan, rows, r)} tier={rowTier(tiers, rows, r)} source={plan.relevanceSource} unit={relUnit(plan)} />
                           )}
                         </span>
                       )}
