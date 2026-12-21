@@ -267,9 +267,14 @@ function SoundCfg({ s, events, onChange }: { s: SoundSettings; events: SoundEven
         <label key={e.id}>
           {e.label}
           <span className="row" style={{ gap: 4 }}>
-            <select className="in sm" value={s[e.id]} onChange={(ev) => { const id = ev.target.value as SoundId; onChange({ [e.id]: id }); playSound(id, s.volume) }}>
-              {SOUNDS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-            </select>
+            <Picker
+              className="sm"
+              value={s[e.id]}
+              options={SOUNDS.map((o) => ({ value: o.id, label: o.label }))}
+              onChange={(v) => { if (!v) return; const id = v as SoundId; onChange({ [e.id]: id }); playSound(id, s.volume) }}
+              placeholder="Som"
+              search={false}
+            />
             <button type="button" className="btn ghost sm icon" disabled={s[e.id] === 'nenhum'} onClick={() => playSound(s[e.id], s.volume)} aria-label="Ouvir"><Icon name="play" size={13} /></button>
           </span>
         </label>

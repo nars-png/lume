@@ -10,6 +10,7 @@ import { scopedLogs, totals, editalProgress, planSubjectOf } from '../lib/stats'
 import { plansWithTopic } from '../lib/tree'
 import { addDays, fmtDate, fmtMin, today, weekday } from '../lib/date'
 import type { StudyLog, StudyType } from '../types'
+import { Picker } from '../components/Picker'
 
 export default function History() {
   const { data, scope } = useScope()
@@ -50,14 +51,8 @@ export default function History() {
         </div>
       )}
       <div className="row wrap">
-        <select className="in" style={{ maxWidth: 260 }} value={subj} onChange={(e) => setSubj(e.target.value)}>
-          <option value="">Todas as disciplinas</option>
-          {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
-        <select className="in" style={{ maxWidth: 200 }} value={type} onChange={(e) => setType(e.target.value as StudyType | '')}>
-          <option value="">Todos os tipos</option>
-          {Object.entries(TYPE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
+        <Picker style={{ maxWidth: 260 }} value={subj || null} options={subjects.map((s) => ({ value: s.id, label: s.name }))} onChange={(v) => setSubj(v ?? '')} placeholder="Todas as disciplinas" emptyLabel="Todas as disciplinas" searchPlaceholder="Buscar disciplina" />
+        <Picker style={{ maxWidth: 200 }} value={type || null} options={Object.entries(TYPE_LABEL).map(([k, v]) => ({ value: k, label: v }))} onChange={(v) => setType((v ?? '') as StudyType | '')} placeholder="Todos os tipos" emptyLabel="Todos os tipos" search={false} />
       </div>
       {!days.length && <div className="card"><Empty title="Nenhum registro">{day ? 'Nenhum estudo registrado neste dia.' : 'Use “Registrar estudo” ou o cronômetro para começar.'}</Empty></div>}
       {days.slice(0, limit).map(([d, ls]) => (

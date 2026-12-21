@@ -11,6 +11,7 @@ import type { Data, Goal, GoalKind, StudyType } from '../types'
 import { effectiveReviews, reviewsInScope, type Scope } from '../lib/stats'
 import { ReviewItem } from '../pages/Reviews'
 import { overdueGoals } from '../lib/goals'
+import { Picker } from './Picker'
 
 export const GOAL_KINDS: { v: GoalKind; l: string; color: string }[] = [
   { v: 'estudo', l: 'Estudo', color: 'var(--primary)' },
@@ -105,17 +106,12 @@ export function GoalForm({ goal, date, onClose }: { goal?: Goal; date: string; o
         <label className="field"><span>Data</span><input className="in" type="date" value={d} onChange={(e) => e.target.value && setD(e.target.value)} /></label>
         <label className="field">
           <span>Tipo</span>
-          <select className="in" value={kind} onChange={(e) => setKind(e.target.value as GoalKind)}>
-            {GOAL_KINDS.map((k) => <option key={k.v} value={k.v}>{k.l}</option>)}
-          </select>
+          <Picker value={kind} options={GOAL_KINDS.map((k) => ({ value: k.v, label: k.l }))} onChange={(v) => v && setKind(v as GoalKind)} placeholder="Tipo" search={false} />
         </label>
       </div>
       <label className="field">
         <span>Disciplina</span>
-        <select className="in" value={subjectId ?? ''} onChange={(e) => { setSubjectId(e.target.value || null); setTopicId(null) }}>
-          <option value="">Nenhuma (meta livre)</option>
-          {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
+        <Picker value={subjectId} options={subjects.map((s) => ({ value: s.id, label: s.name }))} onChange={(v) => { setSubjectId(v); setTopicId(null) }} placeholder="Nenhuma (meta livre)" emptyLabel="Nenhuma (meta livre)" searchPlaceholder="Buscar disciplina" />
       </label>
       {subjectId && (
         <label className="field"><span>Tópico</span><TopicSelect data={data} scope={scope} subjectId={subjectId} value={topicId} onChange={setTopicId} /></label>

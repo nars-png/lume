@@ -9,6 +9,7 @@ import { TYPE_LABEL } from '../components/StudyForm'
 import { effectiveReviews, reviewsInScope, totals } from '../lib/stats'
 import { fmtDate, fmtMin, today, weekday, relDays, addDays } from '../lib/date'
 import type { ID, Review } from '../types'
+import { Picker } from '../components/Picker'
 
 const DIFF: Record<NonNullable<Review['difficulty']>, { l: string; c: string }> = {
   facil: { l: 'Fácil', c: 'ok' },
@@ -62,9 +63,7 @@ function NewReviewModal({ onClose }: { onClose: () => void }) {
       }
     >
       <label className="field"><span>Disciplina</span>
-        <select className="in" value={sid ?? ''} onChange={(e) => { setSid(e.target.value || null); setTid(null) }}>
-          {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
+        <Picker value={sid} options={subjects.map((s) => ({ value: s.id, label: s.name }))} onChange={(v) => { setSid(v); setTid(null) }} placeholder="Escolha a disciplina" searchPlaceholder="Buscar disciplina" />
       </label>
       <label className="field"><span>Tópico</span><TopicSelect data={data} scope={scope} subjectId={sid} value={tid} onChange={setTid} /></label>
       <label className="field"><span>Data da revisão</span><input className="in" type="date" value={d} onChange={(e) => setD(e.target.value)} /></label>
@@ -201,10 +200,7 @@ export default function Reviews() {
       {filters && (
         <div className="card row wrap" style={{ gap: 12 }}>
           <label className="field" style={{ minWidth: 240 }}><span>Disciplina</span>
-            <select className="in" value={subj} onChange={(e) => setSubj(e.target.value)}>
-              <option value="">Todas as disciplinas</option>
-              {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
+            <Picker value={subj || null} options={subjects.map((s) => ({ value: s.id, label: s.name }))} onChange={(v) => setSubj(v ?? '')} placeholder="Todas as disciplinas" emptyLabel="Todas as disciplinas" searchPlaceholder="Buscar disciplina" />
           </label>
           <span className="small muted grow">Intervalos padrão: {data.settings.reviewIntervals.join(', ')} dias (mude em Ajustes).</span>
         </div>

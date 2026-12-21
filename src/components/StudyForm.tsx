@@ -99,11 +99,7 @@ export function StudyForm() {
         </label>
         <label className="field">
           <span>Tipo</span>
-          <select className="in" value={type} onChange={(e) => setType(e.target.value as StudyType)}>
-            {TYPES.map((t) => (
-              <option key={t.v} value={t.v}>{t.l}</option>
-            ))}
-          </select>
+          <Picker value={type} options={TYPES.map((t) => ({ value: t.v, label: t.l }))} onChange={(v) => v && setType(v as StudyType)} placeholder="Tipo" search={false} />
         </label>
       </div>
       <label className="field">

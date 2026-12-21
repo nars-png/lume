@@ -8,6 +8,7 @@ import { Bar, Modal, Empty } from '../components/ui'
 import { scopedLogs, planSubjectOf, type Scope } from '../lib/stats'
 import { fmtMin, today, fmtDate } from '../lib/date'
 import type { Cycle, CycleItem, Data, Plan } from '../types'
+import { Picker } from '../components/Picker'
 
 export function cycleProgress(data: Data, scope: Scope, c: Cycle) {
   const logs = scopedLogs(data, scope).filter((l) => l.date > c.roundStart || (l.date === c.roundStart && l.updatedAt >= c.roundStartTs))
@@ -53,6 +54,7 @@ function PlanCycle({ plan }: { plan: Plan }) {
   const cycle = live(data.cycles).find((c) => c.planId === plan.id)
   const [wizard, setWizard] = useState(false)
   const [edit, setEdit] = useState(false)
+  const [addSub, setAddSub] = useState<string | null>(null)
 
   if (!cycle) {
     return (
@@ -113,11 +115,8 @@ function PlanCycle({ plan }: { plan: Plan }) {
           })}
           {edit && (
             <div className="row mt">
-              <select className="in" id="addsub" defaultValue="">
-                <option value="" disabled>Adicionar sessão de…</option>
-                {plan.subjects.map((ps) => <option key={ps.subjectId} value={ps.subjectId}>{data.subjects[ps.subjectId]?.name}</option>)}
-              </select>
-              <button className="btn" onClick={() => { const v = (document.getElementById('addsub') as HTMLSelectElement).value; if (v) st.saveCycle({ ...cycle, items: [...cycle.items, { id: uid(), subjectId: v, minutes: 60 }] }) }}><Icon name="plus" /></button>
+              <Picker value={addSub} options={plan.subjects.map((ps) => ({ value: ps.subjectId, label: data.subjects[ps.subjectId]?.name ?? '' }))} onChange={setAddSub} placeholder="Adicionar sessão de…" searchPlaceholder="Buscar disciplina" />
+              <button className="btn" disabled={!addSub} onClick={() => { if (addSub) st.saveCycle({ ...cycle, items: [...cycle.items, { id: uid(), subjectId: addSub, minutes: 60 }] }) }}><Icon name="plus" /></button>
             </div>
           )}
         </div>
@@ -210,8 +209,8 @@ function CycleWizard({ plan, existing, onClose }: { plan: Plan; existing?: Cycle
                 <tr key={c.subjectId}>
                   <td><input type="checkbox" checked={c.on} onChange={(e) => upd(i, { on: e.target.checked })} /></td>
                   <td><span className="dot" style={{ background: data.subjects[c.subjectId]?.color }} /> {data.subjects[c.subjectId]?.name}</td>
-                  <td><select className="in" value={c.knowledge} onChange={(e) => upd(i, { knowledge: +e.target.value })}>{KNOW.map((k, j) => <option key={j} value={j + 1}>{k}</option>)}</select></td>
-                  <td><select className="in" value={c.weight} onChange={(e) => upd(i, { weight: +e.target.value })}>{WEIGHT.map((k, j) => <option key={j} value={j}>{k}</option>)}</select></td>
+                  <td><Picker value={String(c.knowledge)} options={KNOW.map((k, j) => ({ value: String(j + 1), label: k }))} onChange={(v) => v && upd(i, { knowledge: +v })} placeholder="Domínio" search={false} /></td>
+                  <td><Picker value={String(c.weight)} options={WEIGHT.map((k, j) => ({ value: String(j), label: k }))} onChange={(v) => v != null && upd(i, { weight: +v })} placeholder="Peso" search={false} /></td>
                   <td className="num">{a ? fmtMin(a.min) : '—'}</td>
                 </tr>
               )

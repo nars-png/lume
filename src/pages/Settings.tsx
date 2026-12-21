@@ -9,16 +9,14 @@ import type { Data } from '../types'
 import { PALETTES, type PaletteId } from '../themes'
 import { pushSupported, permission, thisDevice, deviceId, enablePush, disablePush, updateHours, showNow, VAPID_PUBLIC_KEY } from '../lib/push'
 import { morningMessage, eveningMessage } from '../lib/notify'
+import { Picker } from '../components/Picker'
 
 const MORNING_HOURS = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
 const EVENING_HOURS = [15, 16, 17, 18, 19, 20, 21, 22, 23]
 
 function HourSelect({ value, hours, onChange }: { value: number | null; hours: number[]; onChange: (h: number | null) => void }) {
   return (
-    <select className="in" value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? null : parseInt(e.target.value))}>
-      <option value="">Desligado</option>
-      {hours.map((h) => <option key={h} value={h}>{h}h</option>)}
-    </select>
+    <Picker value={value == null ? null : String(value)} options={hours.map((h) => ({ value: String(h), label: `${h}h` }))} onChange={(v) => onChange(v == null ? null : parseInt(v))} placeholder="Desligado" emptyLabel="Desligado" search={false} />
   )
 }
 
