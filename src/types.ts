@@ -72,6 +72,8 @@ export interface Review extends Base {
   sourceDate: string
   status: ReviewStatus
   doneAt?: string
+  /** como foi a revisão, marcado pela estudante */
+  difficulty?: 'facil' | 'media' | 'dificil'
 }
 
 export interface CycleItem {

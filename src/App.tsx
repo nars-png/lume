@@ -3,10 +3,11 @@ import { applyTheme } from './themes'
 import { useStore, live } from './store'
 import { useUI, type Page } from './uiStore'
 import { useData } from './hooks'
-import { Icon, Logo } from './components/Icon'
+import { Icon } from './components/Icon'
 import { StudyForm } from './components/StudyForm'
 import { Timer } from './components/Timer'
 import { ReminderAlarms } from './components/Reminders'
+import { HoverTip } from './components/HoverTip'
 import { useSync, useSyncStatus } from './lib/sync'
 import { GRAMATICA_FIX, gramaticaFix } from './lib/fixes'
 import Home from './pages/Home'
@@ -65,9 +66,8 @@ export default function App() {
   const nav = NAV.find((n) => n.p === page) ?? NAV[0]
 
   const palette = useStore((s) => s.palette)
-  // tema Clareira: saudação em Cormorant no topo do Início, com o nome da página em cima
-  const clareira = palette === 'clareira'
-  const greet = clareira && page === 'inicio'
+  // saudação em Cormorant no topo do Início, com o nome da página em cima
+  const greet = page === 'inicio'
   useLayoutEffect(() => {
     applyTheme(palette, theme)
   }, [palette, theme])
@@ -96,20 +96,10 @@ export default function App() {
   return (
     <div className="app">
       <aside className="side">
-        {clareira ? (
-          <div className="brand brand-cl">
-            <small>Estudos</small>
-            <b className="lume-word">Lume</b>
-          </div>
-        ) : (
-          <div className="brand">
-            <Logo />
-            <div>
-              Lume
-              <small>planejamento de estudos</small>
-            </div>
-          </div>
-        )}
+        <div className="brand brand-cl">
+          <small>Estudos</small>
+          <b className="lume-word">Lume</b>
+        </div>
         <nav className="nav">{NAV.slice(0, 8).map(navBtn)}</nav>
         <div className="sep">Organização</div>
         <nav className="nav">{NAV.slice(8).map(navBtn)}</nav>
@@ -122,7 +112,7 @@ export default function App() {
       <div className="main">
         <header className="top">
           <div className="title">
-            {clareira && <span className="kicker">Lume · {nav.l}</span>}
+            <span className="kicker">Lume · {nav.l}</span>
             <h1>{greet ? nav.sub : nav.l}</h1>
             {!greet && <p>{nav.sub}</p>}
           </div>
@@ -174,6 +164,7 @@ export default function App() {
       )}
 
       <Timer />
+      <HoverTip />
       {study && <StudyForm />}
       {toast && (
         <div style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: 100, background: 'var(--ink)', color: 'var(--bg)', padding: '10px 18px', borderRadius: 12, zIndex: 60, fontSize: '0.9rem', boxShadow: '0 8px 30px rgba(0,0,0,.25)' }}>
