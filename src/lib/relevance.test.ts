@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Data, Plan, Topic } from '../types'
 import { buildTree } from './tree'
-import { fmtRel, paretoSummary, paretoTiers, rowRelevance, rowTier, sortRowsByRelevance, subjectRelevance } from './relevance'
+import { fmtRel, relUnit, paretoSummary, paretoTiers, rowRelevance, rowTier, sortRowsByRelevance, subjectRelevance } from './relevance'
 import { relevanceFix } from './fixes'
-import { TEC_RELEVANCE } from './relevanceData'
+import { TEC_RELEVANCE, UFC_RELEVANCE } from './relevanceData'
 
 const t = (id: string, parentId: string | null, order: number, extra: Partial<Topic> = {}): Topic => ({ id, updatedAt: 0, subjectId: 's', parentId, title: id, order, ...extra })
 
@@ -59,5 +59,16 @@ describe('carga da relevância do TEC', () => {
       expect(vals.every((v) => v >= 0 && v <= 100)).toBe(true)
       expect(vals.reduce((a, v) => a + v, 0)).toBeLessThanOrEqual(100.5)
     }
+  })
+  it('UFC: % da nota, soma 100 e marca a unidade no plano', () => {
+    const ufc = UFC_RELEVANCE['9f901176-3adc-5eb2-9aca-55146b4d3bb2']
+    const sum = Object.values(ufc.values).reduce((a, v) => a + v, 0)
+    expect(sum).toBeGreaterThan(99.9)
+    expect(sum).toBeLessThan(100.1)
+    const { data } = setup([t('a', null, 0)], {})
+    const [plan] = relevanceFix(data, { p: { source: 'UFC', unit: 'pontos', values: { a: 2 } } })
+    expect(plan.relevanceUnit).toBe('pontos')
+    expect(relUnit(plan)).toBe('da nota')
+    expect(relUnit(data.plans.p)).toBe('das questões')
   })
 })
