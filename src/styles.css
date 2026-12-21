@@ -539,8 +539,9 @@ table.t th, .trow.head { background: none; border-bottom: 1px solid var(--line);
 .recharts-text, .recharts-cartesian-axis-tick-value { font-family: var(--sans); fill: var(--muted); }
 select option { font-family: var(--sans); font-size: 0.92rem; }
 
-/* constância: o X dos dias sem estudo com o mesmo contraste do modo noturno */
-.streak.marks i.miss { background: #4b2a24; border-color: #6b3a30; color: #f0a08a; }
+/* constância: X dos dias sem estudo bem visível (no claro, um terracota claro; no noturno, escuro) */
+.streak.marks i.miss { background: #efcbbd; border-color: #d9a08b; color: #9a3f2a; }
+[data-theme='dark'] .streak.marks i.miss { background: #4b2a24; border-color: #6b3a30; color: #f0a08a; }
 
 /* ---------- revisões e histórico ---------- */
 .rev-item { display: flex; align-items: center; gap: 12px; padding: 14px 12px; border-top: 1px solid var(--line); border-radius: 12px; }
