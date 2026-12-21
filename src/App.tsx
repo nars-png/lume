@@ -21,6 +21,7 @@ import Reviews from './pages/Reviews'
 import History from './pages/History'
 import Stats from './pages/Stats'
 import SettingsPage from './pages/Settings'
+import { Picker } from './components/Picker'
 
 const NAV: { p: Page; l: string; i: string; sub: string }[] = [
   { p: 'inicio', l: 'Início', i: 'home', sub: 'O que vamos estudar hoje?' },
@@ -129,12 +130,14 @@ export default function App() {
             {!greet && <p>{nav.sub}</p>}
           </div>
           <div className="plan-switch">
-            <select value={activePlanId} onChange={(e) => setUI({ activePlanId: e.target.value })} aria-label="Plano ativo">
-              <option value="all">Todos os planos</option>
-              {plans.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
-            </select>
+            <Picker
+              ariaLabel="Plano ativo"
+              value={activePlanId}
+              options={[{ value: 'all', label: 'Todos os planos' }, ...plans.map((p) => ({ value: p.id, label: p.name }))]}
+              onChange={(v) => setUI({ activePlanId: v ?? 'all' })}
+              placeholder="Todos os planos"
+              searchPlaceholder="Buscar plano"
+            />
           </div>
           <button className="btn primary" onClick={() => openStudy()}>
             <Icon name="plus" /> <span className="hide-m">Registrar estudo</span>

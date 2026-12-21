@@ -14,6 +14,7 @@ import { bestMatches } from '../lib/match'
 import { fmtDate, fmtMin } from '../lib/date'
 import type { Data, ID, Plan, StudyLog } from '../types'
 import type { Scope } from '../lib/stats'
+import { Picker } from '../components/Picker'
 
 export default function Edital() {
   const { data, scope } = useScope()
@@ -138,15 +139,11 @@ function PlanEdital({ data, scope, plan }: { data: Data; scope: Scope; plan: Pla
       <div className="row wrap" style={{ gap: 14, alignItems: 'flex-end' }}>
         <label className="ed-sel">
           <span className="label">Ordenar por</span>
-          <select className="in" value={sort} onChange={(e) => setSort(e.target.value as SubjSort)}>
-            {(Object.keys(SORT_LABEL) as SubjSort[]).map((k) => <option key={k} value={k}>{SORT_LABEL[k]}</option>)}
-          </select>
+          <Picker value={sort} options={(Object.keys(SORT_LABEL) as SubjSort[]).map((k) => ({ value: k, label: SORT_LABEL[k] }))} onChange={(v) => v && setSort(v as SubjSort)} placeholder="Ordem" search={false} />
         </label>
         <label className="ed-sel">
           <span className="label">Mostrar</span>
-          <select className="in" value={sfilter} onChange={(e) => setSFilter(e.target.value as SubjFilter)}>
-            {(Object.keys(SFILTER_LABEL) as SubjFilter[]).map((k) => <option key={k} value={k}>{k === 'abaixo' ? `Desempenho abaixo de ${minScore}%` : SFILTER_LABEL[k]}</option>)}
-          </select>
+          <Picker value={sfilter} options={(Object.keys(SFILTER_LABEL) as SubjFilter[]).map((k) => ({ value: k, label: k === 'abaixo' ? `Desempenho abaixo de ${minScore}%` : SFILTER_LABEL[k] }))} onChange={(v) => v && setSFilter(v as SubjFilter)} placeholder="Mostrar" search={false} />
         </label>
         {sfilter === 'abaixo' && (
           <label className="ed-sel" style={{ width: 120 }}>
@@ -402,9 +399,7 @@ function AddSubject({ plan, onClose }: { plan: Plan; onClose: () => void }) {
       )}
       {mode === 'existing' ? (
         <>
-          <select className="in" value={sel} onChange={(e) => setSel(e.target.value)}>
-            {available.map((s) => <option key={s.id} value={s.id}>{s.name} ({live(data.topics).filter((t) => t.subjectId === s.id).length} tópicos)</option>)}
-          </select>
+          <Picker value={sel || null} options={available.map((s) => ({ value: s.id, label: `${s.name} (${live(data.topics).filter((t) => t.subjectId === s.id).length} tópicos)` }))} onChange={(v) => setSel(v ?? '')} placeholder="Escolha a disciplina" searchPlaceholder="Buscar disciplina" />
           <label className="check"><input type="checkbox" checked={withTopics} onChange={(e) => setWithTopics(e.target.checked)} /> Incluir todos os tópicos dessa disciplina (depois você remove os que não caem)</label>
           <div className="small muted">Usar a disciplina do catálogo faz o estudo dela contar também neste plano.</div>
         </>

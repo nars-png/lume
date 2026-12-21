@@ -8,6 +8,7 @@ import { LinkTopic } from '../components/LinkTopic'
 import { buildTree, plansWithTopic } from '../lib/tree'
 import { tokens } from '../lib/match'
 import type { ID, Subject, Topic } from '../types'
+import { Picker } from '../components/Picker'
 
 export default function Catalog() {
   const data = useData()
@@ -168,10 +169,7 @@ function EditSubject({ s, onClose }: { s: Subject; onClose: () => void }) {
         <div className="field">
           <span>Juntar com outra disciplina (ex.: “Português” e “Língua Portuguesa”)</span>
           <div className="row">
-            <select className="in" value={mergeInto} onChange={(e) => setMergeInto(e.target.value)}>
-              <option value="">Escolha…</option>
-              {others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-            </select>
+            <Picker value={mergeInto || null} options={others.map((o) => ({ value: o.id, label: o.name }))} onChange={(v) => setMergeInto(v ?? '')} placeholder="Escolha…" searchPlaceholder="Buscar disciplina" />
             <button className="btn" disabled={!mergeInto} onClick={() => confirm('Mover todos os tópicos e estudos desta disciplina para a escolhida?') && mergeSubjects()}>Juntar</button>
           </div>
         </div>

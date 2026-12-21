@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon } from './Icon'
 
@@ -27,6 +27,10 @@ export function Picker({
   onCreate,
   createLabel = 'Criar',
   searchPlaceholder = 'Buscar…',
+  search,
+  className,
+  style,
+  ariaLabel,
 }: {
   value: string | null
   options: PickOption[]
@@ -38,7 +42,13 @@ export function Picker({
   onCreate?: (text: string) => void
   createLabel?: string
   searchPlaceholder?: string
+  /** mostra a busca (padrão: listas com mais de 8 itens ou que criam item novo) */
+  search?: boolean
+  className?: string
+  style?: CSSProperties
+  ariaLabel?: string
 }) {
+  const withSearch = search ?? (!!onCreate || options.length > 8)
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const [hi, setHi] = useState(0)
@@ -63,7 +73,7 @@ export function Picker({
     if (!r) return
     const below = window.innerHeight - r.bottom - 12
     const above = r.top - 12
-    const width = Math.max(r.width, Math.min(460, window.innerWidth - 24))
+    const width = Math.max(r.width, Math.min(withSearch ? 460 : 300, window.innerWidth - 24))
     const left = Math.max(12, Math.min(r.left, window.innerWidth - width - 12))
     if (below >= 260 || below >= above) setPos({ left, width, top: r.bottom + 4, maxH: Math.min(380, below) })
     else setPos({ left, width, bottom: window.innerHeight - r.top + 4, maxH: Math.min(380, above) })
@@ -122,7 +132,9 @@ export function Picker({
       <button
         ref={btn}
         type="button"
-        className="in pk-btn"
+        className={'in pk-btn' + (className ? ' ' + className : '')}
+        style={style}
+        aria-label={ariaLabel}
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -137,10 +149,14 @@ export function Picker({
       {open && pos &&
         createPortal(
           <div ref={list} className="pk-pop" style={{ left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom, maxHeight: pos.maxH }} onKeyDown={key}>
-            <div className="pk-search">
-              <Icon name="search" size={14} />
-              <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={onCreate ? `${searchPlaceholder} ou digite um novo` : searchPlaceholder} />
-            </div>
+            {withSearch ? (
+              <div className="pk-search">
+                <Icon name="search" size={14} />
+                <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={onCreate ? `${searchPlaceholder} ou digite um novo` : searchPlaceholder} />
+              </div>
+            ) : (
+              <input className="pk-hidden" autoFocus readOnly aria-hidden tabIndex={-1} />
+            )}
             <div className="pk-list" role="listbox">
               {items.map((it, i) => {
                 const cls = 'pk-o' + (i === hi ? ' hi' : '')

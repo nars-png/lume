@@ -8,6 +8,7 @@ import { parseEdital, type ParsedTopic } from '../lib/parseEdital'
 import { bestMatches, similarity } from '../lib/match'
 import { plansWithTopic } from '../lib/tree'
 import type { ID, Plan } from '../types'
+import { Picker } from './Picker'
 
 interface Row {
   key: string
@@ -125,24 +126,29 @@ export function ImportEdital({ plan, onClose }: { plan: Plan; onClose: () => voi
             <div key={si} className="subj">
               <div className="row wrap" style={{ padding: 12, background: 'var(--soft)' }}>
                 <input className="in" style={{ maxWidth: 320, fontWeight: 600 }} value={s.name} onChange={(e) => upd(si, (x) => ({ ...x, name: e.target.value }))} />
-                <select className="in" style={{ maxWidth: 300 }} value={s.target} onChange={(e) => upd(si, (x) => ({ ...x, target: e.target.value }))}>
-                  <option value="">Criar como nova disciplina</option>
-                  {subjects.map((c) => <option key={c.id} value={c.id}>Usar disciplina existente: {c.name}</option>)}
-                </select>
+                <Picker
+                  style={{ maxWidth: 300 }}
+                  value={s.target || null}
+                  options={subjects.map((c) => ({ value: c.id, label: `Usar disciplina existente: ${c.name}` }))}
+                  onChange={(v) => upd(si, (x) => ({ ...x, target: v ?? '' }))}
+                  placeholder="Criar como nova disciplina"
+                  emptyLabel="Criar como nova disciplina"
+                  searchPlaceholder="Buscar disciplina"
+                />
               </div>
               {s.rows.map((r, ri) => (
                 <div key={r.key} className="row" style={{ padding: '6px 12px', borderTop: '1px solid var(--line)', paddingLeft: 12 + r.depth * 22, fontSize: '0.86rem' }}>
                   <input type="checkbox" checked={r.include} onChange={(e) => upd(si, (x) => ({ ...x, rows: x.rows.map((y, j) => (j === ri ? { ...y, include: e.target.checked } : y)) }))} />
                   <span className="grow" style={{ opacity: r.include ? 1 : 0.4 }}>{r.title}</span>
                   {r.suggestions.length > 0 && r.include && (
-                    <select className="in" style={{ maxWidth: 300, fontSize: '0.8rem', padding: '5px 8px', borderColor: r.link ? 'var(--accent)' : undefined }} value={r.link} onChange={(e) => upd(si, (x) => ({ ...x, rows: x.rows.map((y, j) => (j === ri ? { ...y, link: e.target.value } : y)) }))}>
-                      <option value="">Criar tópico novo</option>
-                      {r.suggestions.map((sg) => (
-                        <option key={sg.id} value={sg.id}>
-                          🔗 Mesmo que: {sg.title.slice(0, 50)} ({plansWithTopic(data, sg.id).join(', ') || 'catálogo'})
-                        </option>
-                      ))}
-                    </select>
+                    <Picker
+                      style={{ maxWidth: 300, fontSize: '0.8rem', padding: '5px 8px', borderColor: r.link ? 'var(--accent)' : undefined }}
+                      value={r.link || null}
+                      options={r.suggestions.map((sg) => ({ value: sg.id, label: `🔗 Mesmo que: ${sg.title.slice(0, 50)} (${plansWithTopic(data, sg.id).join(', ') || 'catálogo'})` }))}
+                      onChange={(v) => upd(si, (x) => ({ ...x, rows: x.rows.map((y, j) => (j === ri ? { ...y, link: v ?? '' } : y)) }))}
+                      placeholder="Criar tópico novo"
+                      emptyLabel="Criar tópico novo"
+                    />
                   )}
                 </div>
               ))}
