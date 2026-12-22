@@ -10,7 +10,7 @@ import { addDays, fmtDate, today } from '../lib/date'
 import { plansWithTopic } from '../lib/tree'
 import type { ErrorCause, StudyLog, StudyType } from '../types'
 import { isTheory, routineOf, sumErrors } from '../lib/routine'
-import { bulletinName, parseBulletinId } from '../lib/bulletins'
+import { bulletinGoalOf, bulletinName, isBulletinReading, parseBulletinId } from '../lib/bulletins'
 import { CausePicker } from './CausePicker'
 import { planSubjectOf } from '../lib/stats'
 
@@ -45,16 +45,18 @@ export function StudyForm() {
   const [qTotal, setQTotal] = useState(String(pre.qTotal ?? ''))
   const [pages, setPages] = useState(String(pre.pages ?? ''))
   const [note, setNote] = useState(pre.note ?? '')
+  const bulletin = pre.bulletinId ? bulletinName(parseBulletinId(pre.bulletinId)) : null
+  const reading = isBulletinReading(pre)
   const topicDone = topicId ? !!data.topics[topicId]?.done : false
   const [markDone, setMarkDone] = useState(false)
   const pendingRev = topicId
     ? live(data.reviews).filter((r) => r.topicId === topicId && r.status === 'pendente').sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1))
     : []
   const [sched, setSched] = useState<boolean | null>(null)
-  const schedOn = sched ?? (!pendingRev.length && type !== 'revisao' && !pre.routine)
+  const schedOn = sched ?? (reading ? bulletinGoalOf(data.settings).reviewOn : (!pendingRev.length && type !== 'revisao' && !pre.routine))
   const revCandidate = !pre.reviewId && type === 'revisao' ? pendingRev[0] : undefined
   const [markRev, setMarkRev] = useState(true)
-  const [ivs, setIvs] = useState<number[]>(data.settings.reviewIntervals)
+  const [ivs, setIvs] = useState<number[]>(() => (reading ? bulletinGoalOf(data.settings).reviewIntervals : data.settings.reviewIntervals))
   const [askQ, setAskQ] = useState(() => routineOf(data.settings).nextDayQuestions)
   const nextDay = !pre.id && !!topicId && isTheory(type)
   const [errors, setErrors] = useState<Partial<Record<ErrorCause, number>>>(pre.errors ?? {})
@@ -66,13 +68,13 @@ export function StudyForm() {
   }
 
   // na visão "todos os planos" a disciplina vem do catálogo
-  const subjList = scope.plan ? subjects : allSubjects
+  const subjList = scope.plan && !bulletin ? subjects : allSubjects
   // se o tópico pertence a outra disciplina do catálogo (vínculo entre editais), mantém a disciplina do catálogo no registro
   const sharedWith = topicId ? plansWithTopic(data, topicId) : []
   const minutes = (parseInt(h) || 0) * 60 + (parseInt(m) || 0)
   const qr = parseInt(qRight) || 0
   const qt = parseInt(qTotal) || 0
-  const valid = !!subjectId && (minutes > 0 || qt > 0 || (parseInt(pages) || 0) > 0) && qr <= qt
+  const valid = !!subjectId && !!date && !(reading && date > today()) && (minutes > 0 || qt > 0 || (parseInt(pages) || 0) > 0) && qr <= qt
   const wrong = Math.max(0, qt - qr)
   const errorsOver = sumErrors(errors) > wrong
 
@@ -81,15 +83,15 @@ export function StudyForm() {
     const realSubject = topicId ? data.topics[topicId]?.subjectId ?? subjectId : subjectId
     saveLog(
       { id: pre.id, date, subjectId: realSubject, topicId, type, minutes, qRight: qr, qTotal: qt, pages: parseInt(pages) || 0, note, reviewId: pre.reviewId ?? (revCandidate && markRev ? revCandidate.id : undefined), goalId: pre.goalId, routine: pre.routine, bulletinId: pre.bulletinId, createdAt: pre.createdAt, errors: sumErrors(errors) ? errors : undefined },
-      { markDone, reviews: pre.id || !topicId || !schedOn || !ivs.length ? 'no' : 'yes', intervals: ivs, questions: nextDay && askQ }
+      { markDone, reviews: pre.id || !topicId || !schedOn || !ivs.length ? 'no' : 'yes', intervals: ivs, questions: nextDay && askQ, bulletinReviews: reading && schedOn ? ivs : [] }
     )
-    notify(sharedWith.length > 1 ? `Estudo registrado. Contou para ${sharedWith.length} planos.` : 'Estudo registrado.')
+    notify(reading ? `Informativo ${bulletin} lido em ${fmtDate(date)}.` : sharedWith.length > 1 ? `Estudo registrado. Contou para ${sharedWith.length} planos.` : 'Estudo registrado.')
     close()
   }
 
   return (
     <Modal
-      title={pre.id ? 'Editar estudo' : pre.routine === 'erros' ? 'Caderno de erros' : pre.bulletinId ? `Informativo ${bulletinName(parseBulletinId(pre.bulletinId))}` : pre.reviewId ? 'Registrar revisão' : 'Registrar estudo'}
+      title={bulletin ? `${reading ? 'Leitura' : 'Revisão'} do informativo ${bulletin}` : pre.id ? 'Editar estudo' : pre.routine === 'erros' ? 'Caderno de erros' : pre.reviewId ? 'Registrar revisão' : 'Registrar estudo'}
       onClose={close}
       footer={
         <>
@@ -100,18 +102,18 @@ export function StudyForm() {
         </>
       }
     >
-      <div className="grid g2">
+      <div className={bulletin ? undefined : 'grid g2'}>
         <label className="field">
-          <span>Data</span>
-          <input className="in" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <span>{reading ? 'Data em que concluí a leitura' : 'Data'}</span>
+          <input className="in" type="date" value={date} max={reading ? today() : undefined} onChange={(e) => setDate(e.target.value)} />
         </label>
-        <label className="field">
+        {!bulletin && <label className="field">
           <span>Tipo</span>
           <Picker value={type} options={TYPES.map((t) => ({ value: t.v, label: t.l }))} onChange={(v) => v && setType(v as StudyType)} placeholder="Tipo" search={false} />
-        </label>
+        </label>}
       </div>
       <label className="field">
-        <span>Disciplina</span>
+        <span>{bulletin ? 'Disciplina principal' : 'Disciplina'}</span>
         <Picker
           value={subjectId}
           options={subjList.map((s) => ({ value: s.id, label: s.name }))}
@@ -123,10 +125,10 @@ export function StudyForm() {
           searchPlaceholder="Buscar disciplina"
         />
       </label>
-      <label className="field">
+      {!bulletin && <label className="field">
         <span>Tópico</span>
         <TopicSelect data={data} scope={scope} subjectId={subjectId} value={topicId} onChange={setTopicId} allowCreate />
-      </label>
+      </label>}
       {topicId && (
         <div className="done-ask">
           <Icon name="check" size={15} />
@@ -156,10 +158,10 @@ export function StudyForm() {
           <input type="checkbox" checked={askQ} onChange={(e) => setAskQ(e.target.checked)} /> Resolver questões deste assunto em {fmtDate(addDays(date, 1))} (vale como revisão de 24h)
         </label>
       )}
-      {topicId && !pre.id && (
+      {(topicId || reading) && !pre.id && (
         <div className="stack" style={{ gap: 8 }}>
           <label className="check">
-            <input type="checkbox" checked={schedOn} onChange={(e) => setSched(e.target.checked)} /> Programar revisões
+            <input type="checkbox" checked={schedOn} onChange={(e) => setSched(e.target.checked)} /> {reading ? 'Programar revisões rápidas (versão resumida + Anki)' : 'Programar revisões'}
           </label>
           {schedOn && (
             <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>

@@ -8,6 +8,7 @@ import { PctTag, Empty } from '../components/ui'
 import { TYPE_LABEL } from '../components/StudyForm'
 import { scopedLogs, totals, editalProgress, planSubjectOf } from '../lib/stats'
 import { plansWithTopic } from '../lib/tree'
+import { bulletinName, isBulletinReading, parseBulletinId } from '../lib/bulletins'
 import { addDays, fmtDate, fmtMin, today, weekday } from '../lib/date'
 import type { StudyLog, StudyType } from '../types'
 import { Picker } from '../components/Picker'
@@ -93,7 +94,7 @@ function HistoryRow({ l, subjectName, color, shared, pct }: { l: StudyLog; subje
         <div className="grow" style={{ minWidth: 0 }}>
           <b className="small">{subjectName}</b>
           <div className="xs muted">
-            {topic ? topic.title : l.topicId ? '(tópico removido)' : 'Sem tópico'}
+            {topic ? topic.title : l.topicId ? '(tópico removido)' : l.bulletinId ? `Informativo ${bulletinName(parseBulletinId(l.bulletinId))}` : 'Sem tópico'}
             {shared.length > 1 && <span className="tag warn" style={{ marginLeft: 6 }} title={'Conta para:\n' + shared.join('\n')}><Icon name="link" size={10} /> {shared.length} planos</span>}
             {l.note && <span title={l.note}> · 💬</span>}
           </div>
@@ -105,7 +106,7 @@ function HistoryRow({ l, subjectName, color, shared, pct }: { l: StudyLog; subje
           <button className={'btn icon ghost' + (open ? ' on' : '')} onClick={() => setOpen(!open)} title={open ? 'Fechar detalhes' : 'Detalhes'}><Icon name={open ? 'up' : 'down'} size={15} /></button>
           <button className="btn icon ghost" onClick={() => setSched(true)} title="Programar revisões" disabled={!topic}><Icon name="calPlus" size={15} /></button>
           <button className="btn icon ghost" onClick={() => openStudy(l)} title="Editar registro"><Icon name="edit" size={15} /></button>
-          <button className="btn icon ghost" onClick={() => confirm('Excluir este registro?') && st.remove('logs', l.id)} title="Excluir registro"><Icon name="trash" size={15} /></button>
+          <button className="btn icon ghost" onClick={() => confirm(isBulletinReading(l) ? 'Excluir este registro? O informativo volta a ficar como não lido.' : 'Excluir este registro?') && st.remove('logs', l.id)} title="Excluir registro"><Icon name="trash" size={15} /></button>
         </div>
       </div>
       {open && (

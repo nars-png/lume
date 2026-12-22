@@ -83,7 +83,7 @@ export interface StudyLog extends Base {
   routine?: 'erros' | 'simulado'
   /** meta do calendário que este estudo cumpriu */
   goalId?: ID
-  /** informativo lido neste estudo (id em `bulletins`) */
+  /** informativo lido (ou revisado, se tiver `reviewId`) neste estudo; é um id de `bulletins` */
   bulletinId?: ID
   /** quando o estudo foi registrado (ms). Registros antigos não têm. */
   createdAt?: number
@@ -101,6 +101,8 @@ export interface Review extends Base {
   doneAt?: string
   /** questões no dia seguinte à teoria, valendo como revisão de 24h */
   kind?: 'questoes'
+  /** revisão de um informativo; nesse caso `topicId` repete este id e não existe no catálogo */
+  bulletinId?: ID
   /** como foi a revisão, marcado pela estudante */
   difficulty?: 'facil' | 'media' | 'dificil'
 }
@@ -171,8 +173,10 @@ export interface BulletinGoal {
   extra: Record<Court, number>
   /** tempo previsto por edição */
   minutes: number
-  /** dias de leitura, 0 = domingo */
-  days: number[]
+  /** intervalos sugeridos para revisar um informativo, em dias */
+  reviewIntervals: number[]
+  /** o registro da leitura já vem com "Programar revisões" marcado */
+  reviewOn: boolean
   /** lê as edições deste ano em diante */
   fromYear: number
   /** edição mais recente publicada no site */
@@ -205,6 +209,8 @@ export interface Routine {
   /** dia da semana (0 = domingo) ou null = desligado */
   errorsDay: number | null
   errorsMin: number
+  /** revisão rápida de informativo (versão resumida + Anki) */
+  bulletinReviewMin: number
   mockDay: number | null
   mockMin: number
   /** disciplinas do último simulado, por plano ('all' = todos os planos): a próxima lista começa por elas */

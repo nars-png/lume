@@ -8,6 +8,7 @@ import { TopicSelect } from '../components/TopicSelect'
 import { TYPE_LABEL } from '../components/StudyForm'
 import { effectiveReviews, reviewsInScope, totals } from '../lib/stats'
 import { fmtDate, fmtMin, today, weekday, relDays, addDays } from '../lib/date'
+import { bulletinName, bulletinUrl, isBulletinReading, parseBulletinId } from '../lib/bulletins'
 import { reviewMinutes, routineOf } from '../lib/routine'
 import type { ID, Review } from '../types'
 import { Picker } from '../components/Picker'
@@ -79,9 +80,10 @@ export function ReviewItem({ r }: { r: Review }) {
   const [menu, setMenu] = useState<'' | 'main' | 'diff'>('')
   const [resched, setResched] = useState(false)
   const t = data.topics[r.topicId]
+  const bul = r.bulletinId ? parseBulletinId(r.bulletinId) : null
   const s = data.subjects[t?.subjectId ?? r.subjectId]
   // o estudo que gerou a revisão (mesmo tópico, no dia de origem); se não houver, o total do tópico
-  const tl = live(data.logs).filter((l) => l.topicId === r.topicId)
+  const tl = live(data.logs).filter((l) => (bul ? l.bulletinId === r.bulletinId && isBulletinReading(l) : l.topicId === r.topicId))
   const src = tl.filter((l) => l.date === r.sourceDate)
   const tt = totals(src.length ? src : tl)
   const srcType = src[0]?.type
@@ -89,7 +91,7 @@ export function ReviewItem({ r }: { r: Review }) {
   const done = r.status === 'feita'
   const close = () => setMenu('')
   const quest = r.kind === 'questoes'
-  const review = () => openStudy({ type: quest ? 'questoes' : 'revisao', topicId: r.topicId, subjectId: r.subjectId, reviewId: r.id })
+  const review = () => bul ? openStudy({ type: 'revisao', subjectId: r.subjectId, reviewId: r.id, bulletinId: r.bulletinId, minutes: reviewMinutes(r, routineOf(data.settings)), note: `Revisão do informativo ${bulletinName(bul)}` }) : openStudy({ type: quest ? 'questoes' : 'revisao', topicId: r.topicId, subjectId: r.subjectId, reviewId: r.id })
   return (
     <div className={'rev-item' + (done ? ' done' : '') + (r.status === 'ignorada' ? ' ignored' : '')}>
       <label className="rev-check" data-tip={done ? 'Voltar para pendente' : 'Marcar como feita, sem registro de estudo'}>
@@ -97,15 +99,16 @@ export function ReviewItem({ r }: { r: Review }) {
       </label>
       <div className="grow" style={{ minWidth: 0 }}>
         <div className="row wrap" style={{ gap: 8 }}>
-          <b className="rev-title">{t?.title ?? '(tópico removido)'}</b>
+          <b className="rev-title">{bul ? `Informativo ${bulletinName(bul)}` : t?.title ?? '(tópico removido)'}</b>
           {quest ? <span className="tag ok">Questões do dia seguinte · revisão de 24h</span> : <span className="tag">Revisão de {r.intervalDays} {r.intervalDays === 1 ? 'dia' : 'dias'}</span>}
           {r.status === 'pendente' && <span className="xs muted">{fmtMin(reviewMinutes(r, routineOf(data.settings)))}</span>}
           {r.difficulty && <span className={'tag ' + DIFF[r.difficulty].c}>{DIFF[r.difficulty].l}</span>}
           {late && <span className="tag bad">atrasada {relDays(r.dueDate)}</span>}
         </div>
         <div className="rev-subj" style={{ color: s?.color }}>{s?.name}</div>
+        {bul && <a className="small ext" href={bulletinUrl(bul)} target="_blank" rel="noreferrer">Versão resumida no Dizer o Direito <Icon name="external" size={13} /></a>}
         <div className="rev-meta">
-          <span><Icon name="calendar" size={13} /> Estudado em {fmtDate(r.sourceDate)}</span>
+          <span><Icon name="calendar" size={13} /> {bul ? 'Lido em' : 'Estudado em'} {fmtDate(r.sourceDate)}</span>
           {srcType && <span className="tag pri">{TYPE_LABEL[srcType]}</span>}
           {tt.minutes > 0 && <span><Icon name="timer" size={13} /> {fmtMin(tt.minutes)}</span>}
           {tt.qTotal > 0 && <span>{tt.qRight} / {tt.qTotal} <PctTag pct={tt.pct} /></span>}

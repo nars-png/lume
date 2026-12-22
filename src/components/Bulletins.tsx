@@ -5,8 +5,9 @@ import { useUI } from '../uiStore'
 import { Bar, Modal } from './ui'
 import { Icon } from './Icon'
 import { Picker } from './Picker'
-import { fmtMin, today, WEEKDAYS } from '../lib/date'
-import { bulletinGoalOf, bulletinId, bulletinName, bulletinStreak, bulletinUrl, bulletinWeek, COURTS, COURT_LABEL, YEARS, type BulletinRef } from '../lib/bulletins'
+import { fmtDate, fmtMin, today } from '../lib/date'
+import { bulletinGoalOf, bulletinId, bulletinName, bulletinStreak, bulletinUrl, bulletinWeek, isBulletinReading, COURTS, COURT_LABEL, YEARS, type BulletinRef } from '../lib/bulletins'
+import { routineOf } from '../lib/routine'
 import type { BulletinGoal, Data } from '../types'
 
 /** disciplina sugerida no registro; ela pode trocar no formulário */
@@ -15,29 +16,57 @@ function guessSubject(data: Data, b: BulletinRef) {
   return live(data.subjects).find((s) => re.test(s.name) && !/process/i.test(s.name))?.id
 }
 
+/** abre o registro da leitura: data, tempo e revisões; ao salvar, a edição fica lida e vai para o calendário */
+export function useRegisterReading() {
+  const data = useData()
+  const openStudy = useUI((s) => s.openStudy)
+  return (b: BulletinRef) =>
+    openStudy({ date: today(), type: 'leitura', minutes: bulletinGoalOf(data.settings).minutes, note: `Informativo ${bulletinName(b)}`, bulletinId: bulletinId(b), subjectId: guessSubject(data, b) })
+}
+
+export function UnreadModal({ b, onClose }: { b: BulletinRef; onClose: () => void }) {
+  const data = useData()
+  const unread = useStore((s) => s.unreadBulletin)
+  const id = bulletinId(b)
+  const log = live(data.logs).find((l) => l.bulletinId === id && isBulletinReading(l))
+  return (
+    <Modal
+      title={`Desmarcar ${bulletinName(b)}?`}
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn ghost" onClick={onClose}>Cancelar</button>
+          <button className="btn primary" onClick={() => { unread(id); onClose() }}>Desmarcar</button>
+        </>
+      }
+    >
+      <div className="small">{log ? `O informativo volta para a fila. O registro de ${fmtDate(log.date)} (${fmtMin(log.minutes)}) sai do calendário e das estatísticas, junto com as revisões pendentes dele. Para mudar só a data ou o tempo, edite o registro no Histórico.` : 'O informativo volta para a fila.'}</div>
+    </Modal>
+  )
+}
+
 export function BulletinItem({ b, done }: { b: BulletinRef; done?: boolean }) {
   const data = useData()
-  const st = useStore()
-  const openStudy = useUI((s) => s.openStudy)
-  const id = bulletinId(b)
+  const register = useRegisterReading()
+  const [undo, setUndo] = useState(false)
   const name = bulletinName(b)
-  const minutes = bulletinGoalOf(data.settings).minutes
+  const readAt = data.bulletins[bulletinId(b)]?.readAt
   return (
+    <>
     <div className={'goal' + (done ? ' done' : '')} style={{ borderLeftColor: 'var(--accent)' }}>
-      <input type="checkbox" checked={!!done} onChange={() => (done ? st.remove('bulletins', id) : st.readBulletin(id, today()))} aria-label={`${name} lido`} />
+      <input type="checkbox" checked={!!done} onChange={() => (done ? setUndo(true) : register(b))} aria-label={`${name} lido`} />
       <div className="grow" style={{ minWidth: 0 }}>
         <div className="row wrap" style={{ gap: 6 }}>
           <span className="small" style={{ fontWeight: 600 }}>Informativo {name}</span>
-          {done ? <span className="tag ok">Lido</span> : <span className="tag">{fmtMin(minutes)}</span>}
+          {done ? <span className="tag ok">Lido{readAt && ` em ${fmtDate(readAt)}`}</span> : <span className="tag">{fmtMin(bulletinGoalOf(data.settings).minutes)}</span>}
         </div>
         <a className="small ext" href={bulletinUrl(b)} target="_blank" rel="noreferrer">Abrir no Dizer o Direito <Icon name="external" size={13} /></a>
       </div>
-      {!done && (
-        <button className="btn icon ghost" title="Registrar o tempo e marcar como lido" onClick={() => openStudy({ date: today(), type: 'leitura', minutes, note: `Informativo ${name}`, bulletinId: id, subjectId: guessSubject(data, b) })}>
-          <Icon name="play" size={14} />
-        </button>
-      )}
+      {!done && <button className="btn sm" onClick={() => register(b)}><Icon name="check" size={14} /> Já li</button>}
     </div>
+    {/* fora do cartão: a transparência dele prenderia o aviso atrás do menu do celular */}
+    {undo && <UnreadModal b={b} onClose={() => setUndo(false)} />}
+    </>
   )
 }
 
@@ -51,7 +80,6 @@ export function BulletinCard({ full }: { full?: boolean }) {
   const { done, next, target } = bulletinWeek(data, t)
   const streak = bulletinStreak(data, t)
   if (!g.on && !full) return null
-  const days = [...g.days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => WEEKDAYS[d].toLowerCase())
   return (
     <div className="card">
       <div className="card-h">
@@ -67,10 +95,12 @@ export function BulletinCard({ full }: { full?: boolean }) {
             {next.map((b) => <BulletinItem key={bulletinId(b)} b={b} />)}
             {done.map((b) => <BulletinItem key={bulletinId(b)} b={b} done />)}
           </div>
-          <div className="small muted" style={{ marginTop: 8 }}>
-            {!next.length && done.length > 0 ? 'Meta da semana cumprida.' : !target ? 'Nenhuma edição para ler. Quando sair uma nova, avise na página Informativos.' : days.length ? `Entra no bloco Hoje em: ${days.join(' e ')}.` : 'Sem dia fixo: leia quando couber na semana.'}
-            {streak > 1 && <> <b>{streak} semanas seguidas</b> com a meta cumprida.</>}
-          </div>
+          {(!next.length || streak > 1) && (
+            <div className="small muted" style={{ marginTop: 8 }}>
+              {!target ? 'Nenhuma edição para ler. Quando sair uma nova, avise na página Informativos.' : !next.length && 'Meta da semana cumprida.'}
+              {streak > 1 && <> <b>{streak} semanas seguidas</b> com a meta cumprida.</>}
+            </div>
+          )}
         </>
       )}
       {open && <BulletinModal onClose={() => setOpen(false)} />}
@@ -82,11 +112,14 @@ export function BulletinModal({ onClose }: { onClose: () => void }) {
   const data = useData()
   const update = useStore((s) => s.updateSettings)
   const [g, setG] = useState<BulletinGoal>(() => bulletinGoalOf(data.settings))
+  const [ivs, setIvs] = useState(() => g.reviewIntervals.join(', '))
+  const [revMin, setRevMin] = useState(() => routineOf(data.settings).bulletinReviewMin)
+  const intervals = [...new Set((ivs.match(/\d+/g) ?? []).map(Number).filter((n) => n > 0))].sort((a, b) => a - b)
   const upd = (p: Partial<BulletinGoal>) => setG((x) => ({ ...x, ...p }))
   const num = (label: string, v: number, set: (n: number) => void) => (
     <label className="field"><span>{label}</span><input className="in" inputMode="numeric" value={v} onFocus={(e) => e.target.select()} onChange={(e) => set(parseInt(e.target.value.replace(/\D/g, '')) || 0)} /></label>
   )
-  const ok = g.minutes > 0 && COURTS.every((c) => g.latest[c] > 0)
+  const ok = g.minutes > 0 && revMin > 0 && intervals.length > 0 && COURTS.every((c) => g.latest[c] > 0)
   return (
     <Modal
       title="Meta de informativos"
@@ -94,7 +127,7 @@ export function BulletinModal({ onClose }: { onClose: () => void }) {
       footer={
         <>
           <button className="btn ghost" onClick={onClose}>Cancelar</button>
-          <button className="btn primary" disabled={!ok} onClick={() => { update({ bulletins: g }); onClose() }}><Icon name="check" /> Salvar</button>
+          <button className="btn primary" disabled={!ok} onClick={() => { update({ bulletins: { ...g, reviewIntervals: intervals }, routine: { ...data.settings.routine, bulletinReviewMin: revMin } }); onClose() }}><Icon name="check" /> Salvar</button>
         </>
       }
     >
@@ -102,15 +135,6 @@ export function BulletinModal({ onClose }: { onClose: () => void }) {
       <div className="grid g3">
         {COURTS.map((c) => <div key={c}>{num(`${COURT_LABEL[c]} por semana`, g.perWeek[c], (n) => upd({ perWeek: { ...g.perWeek, [c]: n } }))}</div>)}
         {num('Tempo por edição (min)', g.minutes, (n) => upd({ minutes: n }))}
-      </div>
-      <div className="field">
-        <span>Dias de leitura</span>
-        <div className="row wrap" style={{ gap: 4 }}>
-          {[1, 2, 3, 4, 5, 6, 0].map((d) => {
-            const on = g.days.includes(d)
-            return <button key={d} type="button" aria-pressed={on} className={'btn sm' + (on ? ' primary' : '')} onClick={() => upd({ days: on ? g.days.filter((x) => x !== d) : [...g.days, d] })}>{WEEKDAYS[d]}</button>
-          })}
-        </div>
       </div>
       <label className="check"><input type="checkbox" checked={!!g.extraFrom} onChange={(e) => upd({ extraFrom: e.target.checked ? '2027-03-01' : null })} /> Acelerar os atrasados a partir de uma data</label>
       {g.extraFrom && (
@@ -123,7 +147,12 @@ export function BulletinModal({ onClose }: { onClose: () => void }) {
         <label className="field"><span>Ler desde</span><Picker value={String(g.fromYear)} options={YEARS.map((y) => ({ value: String(y), label: String(y) }))} onChange={(v) => v && upd({ fromYear: +v })} placeholder="Ano" search={false} /></label>
         {COURTS.map((c) => <div key={c}>{num(`${COURT_LABEL[c]} mais recente`, g.latest[c], (n) => upd({ latest: { ...g.latest, [c]: n } }))}</div>)}
       </div>
-      <div className="xs muted">A leitura vai da edição mais nova para a mais antiga. Nos dias de leitura, o informativo entra no bloco Hoje depois das revisões e antes do conteúdo novo, se couber no limite do dia.</div>
+      <div className="grid g2">
+        <label className="field"><span>Revisar depois de (dias)</span><input className="in" value={ivs} placeholder="Ex.: 7, 30" onChange={(e) => setIvs(e.target.value)} /></label>
+        {num('Tempo de cada revisão (min)', revMin, setRevMin)}
+      </div>
+      <label className="check"><input type="checkbox" checked={g.reviewOn} onChange={(e) => upd({ reviewOn: e.target.checked })} /> Já deixar as revisões marcadas ao registrar uma leitura</label>
+      <div className="xs muted">A leitura vai da edição mais nova para a mais antiga. As revisões são rápidas (versão resumida + Anki) e disputam o limite do dia com as outras.</div>
     </Modal>
   )
 }

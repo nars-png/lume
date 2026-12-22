@@ -2,7 +2,7 @@ import { Fragment, useState } from 'react'
 import { useStore } from '../store'
 import { useData } from '../hooks'
 import { useUI } from '../uiStore'
-import { BulletinCard } from '../components/Bulletins'
+import { BulletinCard, UnreadModal, useRegisterReading } from '../components/Bulletins'
 import { Icon } from '../components/Icon'
 import { Bar } from '../components/ui'
 import { bulletinForecast, bulletinGoalOf, bulletinId, bulletinName, bulletinUrl, COURTS, COURT_LABEL, unread, YEARS, YEAR_START } from '../lib/bulletins'
@@ -17,6 +17,8 @@ export default function Bulletins() {
   const notify = useUI((s) => s.notify)
   const [court, setCourt] = useState<Court>('stf')
   const [sel, setSel] = useState<number | null>(null)
+  const [undo, setUndo] = useState(false)
+  const register = useRegisterReading()
   const t = today()
   const g = bulletinGoalOf(data.settings)
   const latest = g.latest[court]
@@ -37,6 +39,7 @@ export default function Bulletins() {
 
   return (
     <div className="grid g-main">
+      {undo && cur && <UnreadModal b={cur} onClose={() => setUndo(false)} />}
       <div className="stack">
         <BulletinCard full />
         <div className="card">
@@ -66,11 +69,11 @@ export default function Bulletins() {
                           </div>
                           <a className="btn sm" href={bulletinUrl(cur)} target="_blank" rel="noreferrer"><Icon name="external" size={14} /> Abrir</a>
                           {curRead ? (
-                            <button className="btn sm" onClick={() => st.remove('bulletins', curRead.id)}>Desmarcar</button>
+                            <button className="btn sm" onClick={() => setUndo(true)}>Desmarcar</button>
                           ) : (
                             <>
                               <button className="btn sm" onClick={() => st.readBulletin(bulletinId(cur), null)}>Já tinha lido antes</button>
-                              <button className="btn sm primary" onClick={() => st.readBulletin(bulletinId(cur), t)}><Icon name="check" size={14} /> Li hoje</button>
+                              <button className="btn sm primary" onClick={() => register(cur)}><Icon name="check" size={14} /> Registrar leitura</button>
                             </>
                           )}
                         </div>

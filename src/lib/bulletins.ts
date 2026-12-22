@@ -1,10 +1,10 @@
 // Informativos comentados do STF e do STJ (site Dizer o Direito): meta semanal de leitura.
-// Arquivo puro (sem React nem store): também é usado pelo robô das notificações, por meio de routine.ts.
+// Arquivo puro (sem React nem store): também é usado pelo robô das notificações, por meio de notify.ts.
 //
 // A leitura vai sempre da edição mais nova para a mais antiga. O app não consulta o site: a edição mais
 // recente fica em settings.bulletins.latest, e ela avisa no app quando sai uma nova.
-import type { Bulletin, BulletinGoal, Court, Data, ID, Settings } from '../types'
-import { addDays, parseISO, startOfWeek } from './date'
+import type { Bulletin, BulletinGoal, Court, Data, ID, Settings, StudyLog } from '../types'
+import { addDays, startOfWeek } from './date'
 
 export const COURTS: Court[] = ['stf', 'stj']
 export const COURT_LABEL: Record<Court, string> = { stf: 'STF', stj: 'STJ' }
@@ -25,7 +25,8 @@ export const DEFAULT_BULLETINS: BulletinGoal = {
   extraFrom: '2027-03-01',
   extra: { stf: 1, stj: 1 },
   minutes: 45,
-  days: [3, 5],
+  reviewIntervals: [7, 30],
+  reviewOn: false,
   fromYear: 2025,
   latest: { stf: 1238, stj: 911 },
 }
@@ -45,6 +46,9 @@ export const parseBulletinId = (id: ID): BulletinRef => {
 }
 /** busca no site: o endereço de cada post muda com o mês, então não dá para montar o link direto */
 export const bulletinUrl = (b: BulletinRef) => `https://www.dizerodireito.com.br/search?q=${encodeURIComponent(`informativo comentado ${b.number} ${COURT_LABEL[b.court]}`)}`
+
+/** registro da leitura em si (os de revisão também têm bulletinId) */
+export const isBulletinReading = (l: Pick<StudyLog, 'bulletinId' | 'reviewId'>) => !!l.bulletinId && !l.reviewId
 
 const readList = (data: Data): Bulletin[] => Object.values(data.bulletins ?? {}).filter((b) => !b.deleted)
 
@@ -82,18 +86,6 @@ export function bulletinWeek(data: Data, t: string): BulletinWeek {
   const next: BulletinRef[] = []
   for (let i = 0; queues.some((q) => i < q.length); i++) for (const q of queues) if (q[i]) next.push(q[i])
   return { done, next, target: done.length + next.length }
-}
-
-/** o que ler hoje: nos dias de leitura, o que falta na semana dividido pelos dias de leitura que restam */
-export function bulletinsForDay(data: Data, t: string): BulletinRef[] {
-  const g = bulletinGoalOf(data.settings)
-  const monday = (d: number) => (d + 6) % 7
-  const dow = parseISO(t).getDay()
-  if (!g.on || !g.days.includes(dow)) return []
-  const { next } = bulletinWeek(data, t)
-  const daysLeft = g.days.filter((d) => monday(d) >= monday(dow)).length
-  const readToday = readList(data).filter((b) => b.readAt === t).length
-  return next.slice(0, Math.max(0, Math.ceil((next.length + readToday) / daysLeft) - readToday))
 }
 
 /** semanas seguidas com a meta cumprida; a atual só entra quando estiver cumprida */

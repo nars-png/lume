@@ -14,10 +14,14 @@ import { ReminderForm, ReminderRow } from '../components/Reminders'
 import { byDateOrder, overdueGoals, rulesOf, type Changes } from '../lib/goals'
 import { HoldNotice } from '../components/PlanStatus'
 import { byWhen } from '../lib/reminders'
+import { bulletinName, isBulletinReading, parseBulletinId } from '../lib/bulletins'
 import { hm, logEnd } from '../lib/agenda'
 
 type View = 'mes' | 'semana' | 'dia'
 const FULL_DAYS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado']
+
+/** "Informativo STF 1238" nos registros de informativo */
+const bulletinLabel = (l: StudyLog) => (l.bulletinId ? `Informativo ${bulletinName(parseBulletinId(l.bulletinId))}` : null)
 
 interface DayInfo {
   logs: StudyLog[]
@@ -208,7 +212,7 @@ function LogRow({ l, data, scope, onOpen }: { l: StudyLog; data: Data; scope: Sc
     <div className="list-item small clickable" onClick={onOpen} title="Ver no Histórico">
       <span className="dot" style={{ background: s?.color }} />
       <div className="grow" style={{ minWidth: 0 }}>
-        <div>{s?.name}{l.topicId && <span className="muted"> · {data.topics[l.topicId]?.title}</span>}</div>
+        <div>{l.bulletinId ? <>{isBulletinReading(l) && <Icon name="check" size={13} />} {bulletinLabel(l)}<span className="muted"> · {s?.name}</span></> : s?.name}{l.topicId && <span className="muted"> · {data.topics[l.topicId]?.title}</span>}</div>
         <div className="xs muted">
           {TYPE_LABEL[l.type]}
           {l.qTotal > 0 && ` · ${l.qRight}/${l.qTotal} questões`}
@@ -238,6 +242,7 @@ function MonthGrid({ month, sel, t, restDays, onPick, onOpen, openHistory, minBy
             <span className="d">{parseISO(d).getDate()}{m > 0 && <span className="studied" title={`Estudou ${fmtMin(m)}`}><Icon name="check" size={11} /></span>}</span>
             {m > 0 && <span className="pill link" title="Ver no Histórico" onClick={(e) => { e.stopPropagation(); openHistory(d) }} style={{ background: 'var(--primary-soft)', color: 'var(--primary)' }}>{fmtMin(m)}</span>}
             {i.goals.length > 0 && <span className="pill" style={gLate ? { background: 'var(--bad-soft)', color: 'var(--bad)' } : gDone === i.goals.length ? { background: 'var(--ok-soft)', color: 'var(--ok)' } : { background: 'var(--soft)' }}><Icon name="target" size={10} /> {gDone}/{i.goals.length}</span>}
+            {i.logs.filter(isBulletinReading).map((l) => <span key={l.id} className="pill link" title={`${bulletinLabel(l)} lido`} onClick={(e) => { e.stopPropagation(); openHistory(d) }} style={{ background: 'var(--ok-soft)', color: 'var(--ok)' }}><Icon name="check" size={10} /> {bulletinName(parseBulletinId(l.bulletinId!))}</span>)}
             {i.reviews.length > 0 && <span className="pill" style={{ background: 'var(--soft)' }}>{i.reviews.length} rev.</span>}
             {i.events.map((e) => (
               <span key={e.id} className="pill" style={{ background: e.kind === 'prova' ? 'var(--bad-soft)' : 'var(--accent-soft)', color: e.kind === 'prova' ? 'var(--bad)' : undefined, textDecoration: e.done ? 'line-through' : undefined }}>
@@ -286,7 +291,8 @@ function BlockView({ days, t, info, data, scope, onHeader, onEvent, onDay, openH
               return (
                 <button key={l.id} className="blk study" style={{ borderLeftColor: subj?.color }} title="Ver no Histórico" onClick={(ev) => { ev.stopPropagation(); openHistory(d) }}>
                   <span className="blk-t"><b>{fmtMin(l.minutes)}</b> · {TYPE_LABEL[l.type]}{l.qTotal > 0 && ` · ${l.qRight}/${l.qTotal}`}{end != null && <span className="muted"> · às {hm(end)}</span>}</span>
-                  <span className="blk-s">{subj?.name}</span>
+                  <span className="blk-s">{isBulletinReading(l) && <Icon name="check" size={12} />} {bulletinLabel(l) ?? subj?.name}</span>
+                  {l.bulletinId && <span className="xs muted blk-x">{subj?.name}</span>}
                   {topic && <span className="xs muted blk-x">{topic}</span>}
                   {single && l.note && <span className="xs muted">“{l.note}”</span>}
                 </button>

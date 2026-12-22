@@ -36,7 +36,8 @@ function ancestors(topics: Record<ID, Topic>, id: ID): ID[] {
 /** Um estudo conta para o plano se o tópico (ou um tópico-pai) está no edital do plano.
  *  Estudos sem tópico contam para os planos que têm a disciplina. */
 export function logInScope(data: Data, scope: Scope, l: StudyLog): boolean {
-  if (!scope.plan) return true
+  // o informativo trata de várias matérias: conta em qualquer plano
+  if (!scope.plan || l.bulletinId) return true
   if (!l.topicId) return scope.subjectIds.has(l.subjectId)
   if (scope.topicIds.has(l.topicId)) return true
   return ancestors(data.topics, l.topicId).some((a) => scope.topicIds.has(a))
@@ -119,7 +120,7 @@ export function sortTopics(ts: Topic[]): Topic[] {
 
 import type { Review } from '../types'
 export function reviewsInScope(data: Data, scope: Scope): Review[] {
-  return live(data.reviews).filter((r) => data.topics[r.topicId] && !data.topics[r.topicId].deleted && logInScope(data, scope, { topicId: r.topicId, subjectId: r.subjectId } as StudyLog))
+  return live(data.reviews).filter((r) => r.bulletinId || (data.topics[r.topicId] && !data.topics[r.topicId].deleted && logInScope(data, scope, { topicId: r.topicId, subjectId: r.subjectId } as StudyLog)))
 }
 
 export { effectiveReviews } from './reviews'

@@ -7,7 +7,7 @@ import { restartCycle, resumePreview, type ResumeOptions } from './lib/hold'
 import { COLLECTIONS } from './types'
 import { addDays, today } from './lib/date'
 import { isTheory, routineOf } from './lib/routine'
-import { parseBulletinId } from './lib/bulletins'
+import { isBulletinReading, parseBulletinId } from './lib/bulletins'
 import { normPalette, type PaletteId } from './themes'
 import { DEFAULT_SOUNDS, type SoundSettings } from './lib/sounds'
 
@@ -115,8 +115,9 @@ interface Actions {
   /** muda o pai e a ordem de um tópico (preserva estudos, revisões e conclusão) */
   moveTopic(m: Move): void
   /** questions: teoria gera questões no dia seguinte (padrão: o que está no Ritmo do estudo).
+   * bulletinReviews: dias das revisões do informativo lido.
    * reviews: auto = agenda só se o tópico não tem revisões pendentes; yes = agenda (refaz as pendentes); no = não agenda */
-  saveLog(l: Draft<StudyLog>, opts?: { markDone?: boolean; reviews?: 'auto' | 'yes' | 'no'; intervals?: number[]; questions?: boolean }): ID
+  saveLog(l: Draft<StudyLog>, opts?: { markDone?: boolean; reviews?: 'auto' | 'yes' | 'no'; intervals?: number[]; questions?: boolean; bulletinReviews?: number[] }): ID
   scheduleReviews(topicId: ID, subjectId: ID, fromDate: string, intervals?: number[]): void
   setReviewStatus(id: ID, status: Review['status']): void
   rescheduleReview(id: ID, date: string): void
@@ -124,8 +125,10 @@ interface Actions {
   saveEvent(e: Draft<CalEvent>): ID
   saveGoal(g: Draft<Goal>): ID
   setGoalDone(id: ID, done: boolean): void
-  /** marca o informativo como lido no dia; null = lido antes de usar a meta. Para desmarcar, use remove('bulletins', id). */
+  /** marca o informativo como lido no dia; null = lido antes de usar a meta. A leitura normal entra por saveLog. */
   readBulletin(id: ID, date: string | null): void
+  /** volta a edição para a fila e apaga o registro da leitura e as revisões pendentes dela */
+  unreadBulletin(id: ID): void
   /** aplica remarcações e devolve as datas antigas (para desfazer) */
   applyGoalChanges(ch: Changes): Changes
   /** pausa ou para sem data de volta: as metas pendentes ficam guardadas */
@@ -162,7 +165,10 @@ export const useStore = create<Store>()(
         set: put,
         remove(col, id) {
           const it = get()[col][id]
-          if (it) put(col, { ...it, deleted: true } as never)
+          if (!it) return
+          put(col, { ...it, deleted: true } as never)
+          // sem o registro da leitura, o informativo volta para a fila
+          if (col === 'logs' && isBulletinReading(it as StudyLog)) get().unreadBulletin((it as StudyLog).bulletinId!)
         },
         replaceData(d) {
           setState({ ...d })
@@ -274,7 +280,19 @@ export const useStore = create<Store>()(
             else put('reviews', { id: uid(), updatedAt: now(), topicId: l.topicId, subjectId: l.subjectId, intervalDays: 1, sourceDate: l.date, dueDate: due, status: 'pendente', kind: 'questoes' })
           }
           if (l.goalId) get().setGoalDone(l.goalId, true)
-          if (isNew && l.bulletinId) get().readBulletin(l.bulletinId, l.date)
+          if (l.bulletinId && isBulletinReading(l)) {
+            const bid = l.bulletinId
+            get().readBulletin(bid, l.date)
+            const pending = Object.values(get().reviews).filter((r) => !r.deleted && r.bulletinId === bid && r.status === 'pendente')
+            if (isNew) {
+              pending.forEach((r) => get().remove('reviews', r.id))
+              for (const d of opts?.bulletinReviews ?? [])
+                put('reviews', { id: uid(), updatedAt: now(), topicId: bid, bulletinId: bid, subjectId: l.subjectId, intervalDays: d, sourceDate: l.date, dueDate: addDays(l.date, d), status: 'pendente' })
+            } else {
+              // mudou a data da leitura: as revisões que ela não reagendou à mão andam junto
+              pending.filter((r) => r.sourceDate !== l.date && r.dueDate === addDays(r.sourceDate, r.intervalDays)).forEach((r) => put('reviews', { ...r, sourceDate: l.date, dueDate: addDays(l.date, r.intervalDays) }))
+            }
+          }
           if (opts?.markDone && l.topicId) get().toggleTopicDone(l.topicId, true)
           return id
         },
@@ -314,6 +332,13 @@ export const useStore = create<Store>()(
         },
         readBulletin(id, date) {
           put('bulletins', { id, updatedAt: now(), ...parseBulletinId(id), readAt: date })
+        },
+        unreadBulletin(id) {
+          const s = get()
+          const del = { deleted: true, updatedAt: now() }
+          live(s.logs).filter((l) => l.bulletinId === id && isBulletinReading(l)).forEach((l) => put('logs', { ...l, ...del }))
+          live(s.reviews).filter((r) => r.bulletinId === id && r.status === 'pendente').forEach((r) => put('reviews', { ...r, ...del }))
+          s.remove('bulletins', id)
         },
         applyGoalChanges(ch) {
           const goals = get().goals
