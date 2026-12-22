@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { StudyLog } from './types'
 
-export type Page = 'inicio' | 'planos' | 'edital' | 'catalogo' | 'ciclo' | 'calendario' | 'revisoes' | 'erros' | 'historico' | 'estatisticas' | 'ajustes'
+export type Page = 'inicio' | 'planos' | 'edital' | 'catalogo' | 'ciclo' | 'calendario' | 'revisoes' | 'erros' | 'informativos' | 'historico' | 'estatisticas' | 'ajustes'
 
 export type StudyPrefill = Partial<StudyLog>
 

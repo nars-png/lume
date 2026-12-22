@@ -2,9 +2,10 @@
 // Arquivo puro (sem React nem store): também é usado pelo robô das notificações.
 //
 // Ordem do dia: caderno de erros / simulado (nos dias escolhidos) → questões da teoria de ontem →
-// revisões, das mais cobradas para as menos → conteúdo novo com o tempo que sobrar.
+// revisões, das mais cobradas para as menos → informativo do dia → conteúdo novo com o tempo que sobrar.
 // Nada muda de data sozinho: o que não cabe continua pendente e volta a disputar lugar amanhã.
 import type { Data, ErrorCause, Goal, ID, Plan, Review, Routine, Settings, StudyLog, StudyType } from '../types'
+import { bulletinGoalOf, bulletinsForDay, type BulletinRef } from './bulletins'
 import { addDays, parseISO } from './date'
 import { rulesOf } from './goals'
 import { paretoTiers } from './relevance'
@@ -142,9 +143,10 @@ export interface DayPlan {
   planned: number
   special: { kind: 'erros' | 'simulado'; minutes: number }[]
   reviews: Review[]
+  bulletins: BulletinRef[]
   /** `part` = só cabe esta parte da meta hoje */
   goals: { goal: Goal; part?: number }[]
-  later: { reviews: Review[]; goals: Goal[] }
+  later: { reviews: Review[]; bulletins: BulletinRef[]; goals: Goal[] }
 }
 
 /** menor pedaço de meta que vale a pena começar */
@@ -161,10 +163,13 @@ export function planDay(data: Data, t: string, input: { goals: Goal[]; reviews: 
   const todays = logs.filter((l) => l.date === t)
   const loggedReviews = new Set(todays.map((l) => l.reviewId))
   const loggedGoals = new Set(todays.map((l) => l.goalId))
+  const loggedBulletins = new Set(todays.map((l) => l.bulletinId))
+  const bulletinMin = bulletinGoalOf(data.settings).minutes
   // marcado como feito sem registro também gastou tempo
   const ticked =
     Object.values(data.reviews ?? {}).filter((r) => !r.deleted && r.status === 'feita' && r.doneAt === t && r.dueDate <= t && !loggedReviews.has(r.id)).reduce((a, r) => a + reviewMinutes(r, rt), 0) +
-    Object.values(data.goals ?? {}).filter((g) => !g.deleted && g.done && g.doneAt === t && !loggedGoals.has(g.id)).reduce((a, g) => a + g.minutes, 0)
+    Object.values(data.goals ?? {}).filter((g) => !g.deleted && g.done && g.doneAt === t && !loggedGoals.has(g.id)).reduce((a, g) => a + g.minutes, 0) +
+    Object.values(data.bulletins ?? {}).filter((b) => !b.deleted && b.readAt === t && !loggedBulletins.has(b.id)).length * bulletinMin
   const used = todays.reduce((a, l) => a + l.minutes, 0) + ticked
 
   const dow = parseISO(t).getDay()
@@ -184,9 +189,10 @@ export function planDay(data: Data, t: string, input: { goals: Goal[]; reviews: 
       (a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : a.intervalDays - b.intervalDays)
   )
   const goals = input.goals.filter((g) => !g.done && !g.deleted).sort((a, b) => a.order - b.order)
+  const bulletins = bulletinsForDay(data, t)
   const specialMin = special.reduce((a, s) => a + s.minutes, 0)
   if (!rt.fitDay)
-    return { limit, used, planned: specialMin + reviews.reduce((a, r) => a + reviewMinutes(r, rt), 0) + goals.reduce((a, g) => a + g.minutes, 0), special, reviews, goals: goals.map((goal) => ({ goal })), later: { reviews: [], goals: [] } }
+    return { limit, used, planned: specialMin + reviews.reduce((a, r) => a + reviewMinutes(r, rt), 0) + bulletins.length * bulletinMin + goals.reduce((a, g) => a + g.minutes, 0), special, reviews, bulletins, goals: goals.map((goal) => ({ goal })), later: { reviews: [], bulletins: [], goals: [] } }
 
   let left = limit - used - specialMin
   let planned = specialMin
@@ -194,13 +200,19 @@ export function planDay(data: Data, t: string, input: { goals: Goal[]; reviews: 
     left -= m
     planned += m
   }
-  const out: DayPlan = { limit, used, planned: 0, special, reviews: [], goals: [], later: { reviews: [], goals: [] } }
+  const out: DayPlan = { limit, used, planned: 0, special, reviews: [], bulletins: [], goals: [], later: { reviews: [], bulletins: [], goals: [] } }
   for (const r of reviews) {
     const m = reviewMinutes(r, rt)
     if (m <= left) {
       out.reviews.push(r)
       take(m)
     } else out.later.reviews.push(r)
+  }
+  for (const b of bulletins) {
+    if (bulletinMin <= left) {
+      out.bulletins.push(b)
+      take(bulletinMin)
+    } else out.later.bulletins.push(b)
   }
   for (const goal of goals) {
     if (goal.minutes <= left) {

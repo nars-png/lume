@@ -2,6 +2,7 @@
 // Arquivo puro, sem React nem store: é usado pelo app e pelo robô do GitHub Actions
 // que envia as notificações com o app fechado (scripts/notificacoes.ts).
 import type { Data, Goal, Review } from '../types'
+import { bulletinGoalOf, bulletinName } from './bulletins'
 import { fmtMin } from './date'
 import { overdueGoals } from './goals'
 import { goalVisible } from './hold'
@@ -23,7 +24,7 @@ export interface DayAgenda {
   pendingGoals: Goal[]
   lateGoals: Goal[]
   reviews: Review[]
-  /** caderno de erros e simulado do dia */
+  /** caderno de erros, simulado e informativos do dia */
   special: string[]
   reminders: string[]
 }
@@ -45,6 +46,7 @@ export function dayAgenda(data: Data, t: string): DayAgenda {
   const errorCount = pendingErrors(logs, t, topicPriority(data, null, t)).length
   const day = planDay(data, t, { goals, reviews, logs, plan: null, errorCount })
   const special = day.special.map((s) => `${s.kind === 'erros' ? 'Caderno de erros' : 'Simulado da semana'} (${fmtMin(s.minutes)})`)
+  special.push(...day.bulletins.map((b) => `Ler o informativo ${bulletinName(b)} (${fmtMin(bulletinGoalOf(data.settings).minutes)})`))
   return { goals, pendingGoals: day.goals.map((g) => g.goal), lateGoals: overdueGoals(allGoals, t), reviews: day.reviews, special, reminders }
 }
 
@@ -74,7 +76,7 @@ export function morningMessage(data: Data, t: string): Message | null {
   if (a.pendingGoals.length) head.push(`${plural(a.pendingGoals.length, 'meta', 'metas')} (${fmtMin(a.pendingGoals.reduce((s, g) => s + g.minutes, 0))})`)
   if (a.reviews.length) head.push(plural(a.reviews.length, 'revisão', 'revisões'))
   if (a.reminders.length) parts.push(...a.reminders.map((r) => `📌 ${r}`))
-  if (a.special.length) parts.push(list(a.special, 2))
+  if (a.special.length) parts.push(list(a.special, 4))
   if (a.pendingGoals.length) parts.push(list(a.pendingGoals.map((g) => goalLabel(data, g)), 4))
   if (a.reviews.length) parts.push(`Revisar: ${a.reviews.slice(0, 3).map((r) => reviewLabel(data, r)).join(', ')}${a.reviews.length > 3 ? ` e mais ${a.reviews.length - 3}` : ''}`)
   if (a.lateGoals.length) parts.push(`${plural(a.lateGoals.length, 'meta atrasada', 'metas atrasadas')} de dias anteriores`)

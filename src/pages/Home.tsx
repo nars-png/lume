@@ -10,6 +10,7 @@ import { editalProgress, scopedLogs, streak, totals, sumBy, planSubjectOf } from
 import { cycleProgress } from './Cycle'
 import { TodayPanel, goalsInScope } from '../components/Goals'
 import { RemindersCard } from '../components/Reminders'
+import { BulletinCard } from '../components/Bulletins'
 import { WeeklyGoalsModal } from '../components/WeeklyGoals'
 import { weeklyTargets } from '../lib/weekly'
 import { holdOf } from '../lib/hold'
@@ -123,6 +124,7 @@ export default function Home() {
       <div className="grid g-main">
         <div className="stack">
           <TodayPanel />
+          <BulletinCard />
           {cyc && cyc.next && !holdOf(scope.plan, t) && (
             <div className="card">
               <div className="card-h">

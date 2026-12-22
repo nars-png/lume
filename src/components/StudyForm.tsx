@@ -10,6 +10,7 @@ import { addDays, fmtDate, today } from '../lib/date'
 import { plansWithTopic } from '../lib/tree'
 import type { ErrorCause, StudyLog, StudyType } from '../types'
 import { isTheory, routineOf, sumErrors } from '../lib/routine'
+import { bulletinName, parseBulletinId } from '../lib/bulletins'
 import { CausePicker } from './CausePicker'
 import { planSubjectOf } from '../lib/stats'
 
@@ -79,7 +80,7 @@ export function StudyForm() {
     if (!valid || !subjectId || errorsOver) return
     const realSubject = topicId ? data.topics[topicId]?.subjectId ?? subjectId : subjectId
     saveLog(
-      { id: pre.id, date, subjectId: realSubject, topicId, type, minutes, qRight: qr, qTotal: qt, pages: parseInt(pages) || 0, note, reviewId: pre.reviewId ?? (revCandidate && markRev ? revCandidate.id : undefined), goalId: pre.goalId, routine: pre.routine, createdAt: pre.createdAt, errors: sumErrors(errors) ? errors : undefined },
+      { id: pre.id, date, subjectId: realSubject, topicId, type, minutes, qRight: qr, qTotal: qt, pages: parseInt(pages) || 0, note, reviewId: pre.reviewId ?? (revCandidate && markRev ? revCandidate.id : undefined), goalId: pre.goalId, routine: pre.routine, bulletinId: pre.bulletinId, createdAt: pre.createdAt, errors: sumErrors(errors) ? errors : undefined },
       { markDone, reviews: pre.id || !topicId || !schedOn || !ivs.length ? 'no' : 'yes', intervals: ivs, questions: nextDay && askQ }
     )
     notify(sharedWith.length > 1 ? `Estudo registrado. Contou para ${sharedWith.length} planos.` : 'Estudo registrado.')
@@ -88,7 +89,7 @@ export function StudyForm() {
 
   return (
     <Modal
-      title={pre.id ? 'Editar estudo' : pre.routine === 'erros' ? 'Caderno de erros' : pre.reviewId ? 'Registrar revisão' : 'Registrar estudo'}
+      title={pre.id ? 'Editar estudo' : pre.routine === 'erros' ? 'Caderno de erros' : pre.bulletinId ? `Informativo ${bulletinName(parseBulletinId(pre.bulletinId))}` : pre.reviewId ? 'Registrar revisão' : 'Registrar estudo'}
       onClose={close}
       footer={
         <>

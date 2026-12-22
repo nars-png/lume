@@ -7,6 +7,7 @@ import { restartCycle, resumePreview, type ResumeOptions } from './lib/hold'
 import { COLLECTIONS } from './types'
 import { addDays, today } from './lib/date'
 import { isTheory, routineOf } from './lib/routine'
+import { parseBulletinId } from './lib/bulletins'
 import { normPalette, type PaletteId } from './themes'
 import { DEFAULT_SOUNDS, type SoundSettings } from './lib/sounds'
 
@@ -27,6 +28,7 @@ export function emptyData(): Data {
     cycles: {},
     events: {},
     goals: {},
+    bulletins: {},
     devices: {},
     settings: { updatedAt: 0, reviewIntervals: DEFAULT_INTERVALS, weeklyGoalMin: 0, weeklyQuestionsGoal: 0 },
   }
@@ -122,6 +124,8 @@ interface Actions {
   saveEvent(e: Draft<CalEvent>): ID
   saveGoal(g: Draft<Goal>): ID
   setGoalDone(id: ID, done: boolean): void
+  /** marca o informativo como lido no dia; null = lido antes de usar a meta. Para desmarcar, use remove('bulletins', id). */
+  readBulletin(id: ID, date: string | null): void
   /** aplica remarcações e devolve as datas antigas (para desfazer) */
   applyGoalChanges(ch: Changes): Changes
   /** pausa ou para sem data de volta: as metas pendentes ficam guardadas */
@@ -270,6 +274,7 @@ export const useStore = create<Store>()(
             else put('reviews', { id: uid(), updatedAt: now(), topicId: l.topicId, subjectId: l.subjectId, intervalDays: 1, sourceDate: l.date, dueDate: due, status: 'pendente', kind: 'questoes' })
           }
           if (l.goalId) get().setGoalDone(l.goalId, true)
+          if (isNew && l.bulletinId) get().readBulletin(l.bulletinId, l.date)
           if (opts?.markDone && l.topicId) get().toggleTopicDone(l.topicId, true)
           return id
         },
@@ -306,6 +311,9 @@ export const useStore = create<Store>()(
         setGoalDone(id, done) {
           const g = get().goals[id]
           if (g && !!g.done !== done) put('goals', { ...g, done, doneAt: done ? today() : undefined })
+        },
+        readBulletin(id, date) {
+          put('bulletins', { id, updatedAt: now(), ...parseBulletinId(id), readAt: date })
         },
         applyGoalChanges(ch) {
           const goals = get().goals
@@ -402,7 +410,7 @@ export function live<T extends { deleted?: boolean }>(rec: Record<string, T>): T
 
 export function getData(): Data {
   const s = useStore.getState()
-  return { subjects: s.subjects, topics: s.topics, plans: s.plans, logs: s.logs, reviews: s.reviews, cycles: s.cycles, events: s.events, goals: s.goals, devices: s.devices, settings: s.settings }
+  return { subjects: s.subjects, topics: s.topics, plans: s.plans, logs: s.logs, reviews: s.reviews, cycles: s.cycles, events: s.events, goals: s.goals, bulletins: s.bulletins, devices: s.devices, settings: s.settings }
 }
 
 /** Mescla dois estados por entidade, vencendo a versão mais recente (usado na sincronização) */

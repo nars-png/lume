@@ -10,6 +10,8 @@ import { byDateOrder, isPending, isStudyDay, nextStudyDay, pushSchedule, resched
 import type { Data, Goal, GoalKind, StudyType } from '../types'
 import { effectiveReviews, reviewsInScope, scopedLogs, type Scope } from '../lib/stats'
 import { pendingErrors, planDay, reviewMinutes, routineOf, topicPriority } from '../lib/routine'
+import { bulletinGoalOf } from '../lib/bulletins'
+import { BulletinItem } from './Bulletins'
 import { MockForm } from './MockForm'
 import { ReviewItem } from '../pages/Reviews'
 import { overdueGoals } from '../lib/goals'
@@ -296,8 +298,8 @@ export function TodayPanel() {
   const day = planDay(data, t, { goals: todays, reviews, logs: live(data.logs), plan: scope.plan, errorCount: errors.length })
   const rt = routineOf(data.settings)
   const done = todays.filter((g) => g.done)
-  const laterMin = day.later.reviews.reduce((a, r) => a + reviewMinutes(r, rt), 0) + day.later.goals.reduce((a, g) => a + g.minutes, 0)
-  const laterN = day.later.reviews.length + day.later.goals.length
+  const laterMin = day.later.reviews.reduce((a, r) => a + reviewMinutes(r, rt), 0) + day.later.goals.reduce((a, g) => a + g.minutes, 0) + day.later.bulletins.length * bulletinGoalOf(data.settings).minutes
+  const laterN = day.later.reviews.length + day.later.bulletins.length + day.later.goals.length
   const full = day.used >= day.limit
   const revMin = day.reviews.reduce((a, r) => a + reviewMinutes(r, rt), 0)
 
@@ -347,6 +349,9 @@ export function TodayPanel() {
       {day.reviews.map((r) => <ReviewItem key={r.id} r={r} />)}
       {!day.reviews.length && <div className="small muted">{day.later.reviews.length ? 'Não cabe mais nenhuma hoje.' : 'Nenhuma pendente para hoje.'}</div>}
 
+      {day.bulletins.length > 0 && <div className="label mt">Informativo do dia</div>}
+      {day.bulletins.map((b) => <BulletinItem key={b.court + b.number} b={b} />)}
+
       {(!held || todays.length > 0 || nextDate) && <div className="label mt">Metas de hoje{todays.length ? ` · ${done.length}/${todays.length}` : ''}</div>}
       {done.map((g) => <GoalItem key={g.id} g={g} onEdit={(goal) => setForm({ goal, date: goal.date })} />)}
       {day.goals.map(({ goal: g, part }) => <GoalItem key={g.id} g={g} part={part} onSplit={part != null ? () => split(g, part) : undefined} onEdit={(goal) => setForm({ goal, date: goal.date })} />)}
@@ -362,10 +367,11 @@ export function TodayPanel() {
       {laterN > 0 && (
         <details className="later">
           <summary className="small">
-            <b>Fica para depois</b>: {[day.later.reviews.length && `${day.later.reviews.length} ${day.later.reviews.length === 1 ? 'revisão' : 'revisões'}`, day.later.goals.length && `${day.later.goals.length} ${day.later.goals.length === 1 ? 'meta' : 'metas'}`].filter(Boolean).join(' e ')} ({fmtMin(laterMin)})
+            <b>Fica para depois</b>: {[day.later.reviews.length && `${day.later.reviews.length} ${day.later.reviews.length === 1 ? 'revisão' : 'revisões'}`, day.later.bulletins.length && `${day.later.bulletins.length} ${day.later.bulletins.length === 1 ? 'informativo' : 'informativos'}`, day.later.goals.length && `${day.later.goals.length} ${day.later.goals.length === 1 ? 'meta' : 'metas'}`].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' e $1')} ({fmtMin(laterMin)})
           </summary>
           <div className="xs muted" style={{ margin: '6px 0' }}>Não cabem no limite de hoje. As revisões voltam a disputar lugar amanhã, as mais cobradas primeiro.</div>
           {day.later.reviews.map((r) => <ReviewItem key={r.id} r={r} />)}
+          {day.later.bulletins.map((b) => <BulletinItem key={b.court + b.number} b={b} />)}
           {day.later.goals.map((g) => <GoalItem key={g.id} g={g} onEdit={(goal) => setForm({ goal, date: goal.date })} />)}
           {day.later.goals.length > 0 && <button className="btn sm mt" onClick={() => setResch(day.later.goals)}><Icon name="calendar" size={14} /> Passar metas para os próximos dias</button>}
         </details>
