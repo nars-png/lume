@@ -83,6 +83,8 @@ export interface StudyLog extends Base {
   routine?: 'erros' | 'simulado'
   /** meta do calendário que este estudo cumpriu */
   goalId?: ID
+  /** informativo lido (ou revisado, se tiver `reviewId`) neste estudo; é um id de `bulletins` */
+  bulletinId?: ID
   /** quando o estudo foi registrado (ms). Registros antigos não têm. */
   createdAt?: number
 }
@@ -99,6 +101,8 @@ export interface Review extends Base {
   doneAt?: string
   /** questões no dia seguinte à teoria, valendo como revisão de 24h */
   kind?: 'questoes'
+  /** revisão de um informativo; nesse caso `topicId` repete este id e não existe no catálogo */
+  bulletinId?: ID
   /** como foi a revisão, marcado pela estudante */
   difficulty?: 'facil' | 'media' | 'dificil'
 }
@@ -150,6 +154,35 @@ export interface Goal extends Base {
   doneAt?: string
 }
 
+export type Court = 'stf' | 'stj'
+
+/** Informativo comentado já lido (ver src/lib/bulletins.ts). O id é "stf-1238"; edição não lida não tem registro. */
+export interface Bulletin extends Base {
+  court: Court
+  number: number
+  /** dia da leitura; null = lido antes de usar a meta (não conta em nenhuma semana) */
+  readAt: string | null
+}
+
+/** Meta semanal de leitura dos informativos */
+export interface BulletinGoal {
+  on: boolean
+  perWeek: Record<Court, number>
+  /** a partir deste dia a semana pede também as edições de `extra`; null = sem extra */
+  extraFrom: string | null
+  extra: Record<Court, number>
+  /** tempo previsto por edição */
+  minutes: number
+  /** intervalos sugeridos para revisar um informativo, em dias */
+  reviewIntervals: number[]
+  /** o registro da leitura já vem com "Programar revisões" marcado */
+  reviewOn: boolean
+  /** lê as edições deste ano em diante */
+  fromYear: number
+  /** edição mais recente publicada no site */
+  latest: Record<Court, number>
+}
+
 /** Aparelho (navegador) que recebe notificações. Cada aparelho é uma entrada separada,
  * então o celular e o computador podem ter horários diferentes. */
 export interface PushDevice extends Base {
@@ -176,6 +209,8 @@ export interface Routine {
   /** dia da semana (0 = domingo) ou null = desligado */
   errorsDay: number | null
   errorsMin: number
+  /** revisão rápida de informativo (versão resumida + Anki) */
+  bulletinReviewMin: number
   mockDay: number | null
   mockMin: number
   /** disciplinas do último simulado, por plano ('all' = todos os planos): a próxima lista começa por elas */
@@ -194,6 +229,7 @@ export interface Settings {
   /** dias da semana sem estudo, 0 = domingo */
   restDays?: number[]
   routine?: Partial<Routine>
+  bulletins?: Partial<BulletinGoal>
   /** correções pontuais de dados já aplicadas (ver src/lib/fixes.ts) */
   fixes?: string[]
   /** desempenho mínimo desejado nas questões (%), usado no filtro do edital (padrão 70) */
@@ -209,9 +245,10 @@ export interface Data {
   cycles: Record<ID, Cycle>
   events: Record<ID, CalEvent>
   goals: Record<ID, Goal>
+  bulletins: Record<ID, Bulletin>
   devices: Record<ID, PushDevice>
   settings: Settings
 }
 
 export type Collection = Exclude<keyof Data, 'settings'>
-export const COLLECTIONS: Collection[] = ['subjects', 'topics', 'plans', 'logs', 'reviews', 'cycles', 'events', 'goals', 'devices']
+export const COLLECTIONS: Collection[] = ['subjects', 'topics', 'plans', 'logs', 'reviews', 'cycles', 'events', 'goals', 'bulletins', 'devices']

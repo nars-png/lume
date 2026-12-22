@@ -16,6 +16,7 @@ export const DEFAULT_ROUTINE: Routine = {
   reviewMin: 30,
   errorsDay: 6,
   errorsMin: 60,
+  bulletinReviewMin: 10,
   mockDay: 0,
   mockMin: 120,
 }
@@ -37,7 +38,7 @@ export const CAUSE = Object.fromEntries(CAUSES.map((c) => [c.v, c])) as Record<E
 export const sumErrors = (e?: StudyLog['errors']) => Object.values(e ?? {}).reduce((a, n) => a + (n ?? 0), 0)
 
 /** minutos previstos de uma revisão */
-export const reviewMinutes = (r: Review, rt: Routine) => (r.kind === 'questoes' ? rt.questionsMin : rt.reviewMin)
+export const reviewMinutes = (r: Review, rt: Routine) => (r.bulletinId ? rt.bulletinReviewMin : r.kind === 'questoes' ? rt.questionsMin : rt.reviewMin)
 
 /** acerto abaixo disso deixa o assunto na frente dos outros */
 const minScoreOf = (s: Settings) => s.minScore ?? 70

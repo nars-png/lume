@@ -643,3 +643,15 @@ select option { font-family: var(--sans); font-size: 0.92rem; }
 .err-n { flex: none; min-width: 34px; height: 34px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; background: var(--bad-soft); color: var(--bad); }
 .later { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
 .later > summary { cursor: pointer; }
+
+/* ---------- informativos ---------- */
+.ext { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; }
+.ext.mt { margin-top: 12px; }
+.bul-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 6px; margin-top: 10px; grid-auto-flow: row dense; }
+.bul-grid > button { border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); padding: 8px 0; font: inherit; font-size: 0.84rem; font-variant-numeric: tabular-nums; cursor: pointer; }
+.bul-grid > button:hover { border-color: var(--primary); }
+.bul-grid > button.read { background: var(--ok-soft); color: var(--ok); border-color: transparent; font-weight: 600; }
+.bul-grid > button.sel { box-shadow: 0 0 0 2px var(--primary); }
+.bul-sel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; grid-column: 1 / -1; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); }
+.bul-sel .grow { min-width: 160px; }
+.bul-sel a.btn { text-decoration: none; }

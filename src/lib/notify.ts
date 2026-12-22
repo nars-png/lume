@@ -2,6 +2,7 @@
 // Arquivo puro, sem React nem store: é usado pelo app e pelo robô do GitHub Actions
 // que envia as notificações com o app fechado (scripts/notificacoes.ts).
 import type { Data, Goal, Review } from '../types'
+import { bulletinName, parseBulletinId } from './bulletins'
 import { fmtMin } from './date'
 import { overdueGoals } from './goals'
 import { goalVisible } from './hold'
@@ -32,7 +33,7 @@ export interface DayAgenda {
 export function dayAgenda(data: Data, t: string): DayAgenda {
   const allGoals = alive(data.goals).filter((g) => goalVisible(data, g)).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.order - b.order))
   const goals = allGoals.filter((g) => g.date === t)
-  const topicOk = (r: Review) => data.topics?.[r.topicId] && !data.topics[r.topicId].deleted
+  const topicOk = (r: Review) => r.bulletinId || data.topics?.[r.topicId] && !data.topics[r.topicId].deleted
   const reviews = effectiveReviews(alive(data.reviews).filter(topicOk), t)
     .filter((r) => r.status === 'pendente' && r.dueDate <= t)
     .sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1))
@@ -56,6 +57,7 @@ function goalLabel(data: Data, g: Goal): string {
 }
 
 function reviewLabel(data: Data, r: Review): string {
+  if (r.bulletinId) return `informativo ${bulletinName(parseBulletinId(r.bulletinId))}`
   return data.topics?.[r.topicId]?.title ?? data.subjects?.[r.subjectId]?.name ?? 'Revisão'
 }
 
