@@ -1,8 +1,9 @@
 import { create } from 'zustand'
 import { applyMove, type Move } from './lib/move'
 import { persist } from 'zustand/middleware'
-import type { CalEvent, Collection, Cycle, Data, Goal, ID, Plan, Review, Settings, StudyLog, Subject, Topic } from './types'
+import type { CalEvent, Collection, Cycle, Data, Goal, ID, Plan, PlanHold, Review, Settings, StudyLog, Subject, Topic } from './types'
 import type { Changes } from './lib/goals'
+import { restartCycle, resumePreview, type ResumeOptions } from './lib/hold'
 import { COLLECTIONS } from './types'
 import { addDays, today } from './lib/date'
 import { isTheory, routineOf } from './lib/routine'
@@ -123,6 +124,13 @@ interface Actions {
   setGoalDone(id: ID, done: boolean): void
   /** aplica remarcações e devolve as datas antigas (para desfazer) */
   applyGoalChanges(ch: Changes): Changes
+  /** pausa ou para sem data de volta: as metas pendentes ficam guardadas */
+  holdPlan(id: ID, kind: PlanHold['kind']): void
+  /** volta no dia escolhido (hoje ou no futuro) e leva o cronograma para lá; `kind` = como fica até o dia chegar */
+  resumePlan(id: ID, o: ResumeOptions & { kind: PlanHold['kind']; uncheckTopics?: boolean }): void
+  endPlan(id: ID): void
+  /** apaga metas pendentes e ciclo; com `whole`, também o plano. Estudos, revisões e tópicos ficam. */
+  erasePlan(id: ID, whole: boolean): void
   loadDemo(): void
 }
 
@@ -311,6 +319,41 @@ export const useStore = create<Store>()(
           }
           setState({ goals: next })
           return prev
+        },
+        holdPlan(id, kind) {
+          const p = get().plans[id]
+          if (p) put('plans', { ...p, hold: { kind, since: p.hold?.since ?? today() } })
+        },
+        resumePlan(id, { kind, uncheckTopics, ...o }) {
+          const p = get().plans[id]
+          if (!p) return
+          const t = today()
+          const r = resumePreview(getData(), id, o)
+          const reopen = new Set(r.reopen)
+          setState((s) => {
+            const goals = { ...s.goals }
+            for (const gid of new Set([...Object.keys(r.changes), ...r.reopen])) {
+              goals[gid] = { ...goals[gid], ...r.changes[gid], ...(reopen.has(gid) ? { done: false, doneAt: undefined } : {}), updatedAt: now() }
+            }
+            return { goals }
+          })
+          if (o.mode === 'recomecar') {
+            live(get().cycles).filter((c) => c.planId === id).forEach((c) => put('cycles', restartCycle(c, o.date, t, now(), o.zero)))
+            if (o.zero && uncheckTopics) p.subjects.flatMap((ps) => ps.topicIds).forEach((tid) => get().topics[tid]?.done && get().toggleTopicDone(tid, false))
+          }
+          put('plans', { ...p, archived: false, endedAt: undefined, hold: o.date > t ? { kind, since: p.hold?.since ?? t, until: o.date } : undefined })
+        },
+        endPlan(id) {
+          const p = get().plans[id]
+          if (p) put('plans', { ...p, archived: true, endedAt: today(), hold: undefined })
+          if (get().activePlanId === id) setState({ activePlanId: 'all' })
+        },
+        erasePlan(id, whole) {
+          const s = get()
+          setState({ goals: Object.fromEntries(Object.entries(s.goals).map(([gid, g]) => [gid, g.planId === id && !g.done && !g.deleted ? { ...g, deleted: true, updatedAt: now() } : g])) })
+          live(s.cycles).filter((c) => c.planId === id).forEach((c) => s.remove('cycles', c.id))
+          if (whole) s.remove('plans', id)
+          else if (s.plans[id]) put('plans', { ...s.plans[id], hold: undefined })
         },
         loadDemo() {
           import('./demo').then((m) => m.loadDemo())

@@ -34,6 +34,10 @@ export const RELEVANCIA_FIX = 'relevancia-tec-2026-12'
 /** 21/12/2026: relevância do plano UFC (mapa da mina + TEC das provas da UFC + prioridades da professora), em % da nota. */
 export const RELEVANCIA_UFC_FIX = 'relevancia-ufc-2026-12'
 
+/** 22/12/2026: ela pediu o Núcleo Jurídico pausado até 01/03/2027, enquanto a mentoria da UFC vem primeiro. */
+export const PAUSA_NUCLEO_FIX = 'pausa-nucleo-2026-12'
+export const PAUSA_NUCLEO = { planId: '1c02de5f-9b0c-5bd0-b0d1-3d519110b9c0', until: '2027-03-01' }
+
 export function relevanceFix(data: Data, table: Record<string, { source: string; unit?: 'pontos'; values: Record<string, number> }>): Plan[] {
   const out: Plan[] = []
   for (const [pid, src] of Object.entries(table)) {

@@ -12,6 +12,7 @@ import type { Scope } from '../lib/stats'
 import { GoalForm, GoalItem, GoalRoutine, RescheduleModal, goalsInScope } from '../components/Goals'
 import { ReminderForm, ReminderRow } from '../components/Reminders'
 import { byDateOrder, overdueGoals, rulesOf, type Changes } from '../lib/goals'
+import { HoldNotice } from '../components/PlanStatus'
 import { byWhen } from '../lib/reminders'
 import { hm, logEnd } from '../lib/agenda'
 
@@ -158,6 +159,7 @@ export default function CalendarPage() {
     <div className="stack">
       <div className="card">
         {toolbar}
+        <HoldNotice />
         {banner}
         {view === 'mes' && (
           <MonthGrid month={month} sel={sel} t={t} restDays={rules.restDays} onPick={setSel} onOpen={openDay} openHistory={openHistoryDay} minByDay={minByDay} info={info} />

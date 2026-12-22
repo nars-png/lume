@@ -14,6 +14,8 @@ import { MockForm } from './MockForm'
 import { ReviewItem } from '../pages/Reviews'
 import { overdueGoals } from '../lib/goals'
 import { Picker } from './Picker'
+import { goalVisible, holdOf } from '../lib/hold'
+import { HoldNotice } from './PlanStatus'
 
 export const GOAL_KINDS: { v: GoalKind; l: string; color: string }[] = [
   { v: 'estudo', l: 'Estudo', color: 'var(--primary)' },
@@ -25,9 +27,9 @@ export const GOAL_KINDS: { v: GoalKind; l: string; color: string }[] = [
 export const KIND = Object.fromEntries(GOAL_KINDS.map((k) => [k.v, k])) as Record<GoalKind, (typeof GOAL_KINDS)[number]>
 const STUDY_TYPE: Record<GoalKind, StudyType> = { estudo: 'teoria', questoes: 'questoes', revisao: 'revisao', resumo: 'leitura', especial: 'teoria' }
 
-/** metas do escopo atual: sem plano, ou do plano ativo */
+/** metas do escopo atual: sem plano, ou do plano ativo (sem as pendentes de planos parados ou encerrados) */
 export function goalsInScope(data: Data, scope: Scope): Goal[] {
-  return live(data.goals).filter((g) => !scope.plan || !g.planId || g.planId === scope.plan.id)
+  return live(data.goals).filter((g) => goalVisible(data, g)).filter((g) => !scope.plan || !g.planId || g.planId === scope.plan.id)
 }
 
 export function goalLabel(data: Data, g: Goal): string {
@@ -283,9 +285,12 @@ export function TodayPanel() {
   const notify = useUI((s) => s.notify)
   const goals = useMemo(() => goalsInScope(data, scope).sort(byDateOrder), [data, scope])
   const todays = goals.filter((g) => g.date === t)
+  // as metas de um plano pausado só aparecem aqui no dia da volta
+  const onHold = (g: Goal) => !!g.planId && !!holdOf(data.plans[g.planId], t)
+  const held = holdOf(scope.plan, t)
   const late = overdueGoals(goals, t)
-  const nextDate = todays.length ? t : goals.find((g) => g.date > t && isPending(g))?.date
-  const upcoming = !todays.length && nextDate ? goals.filter((g) => g.date === nextDate) : []
+  const nextDate = todays.length ? t : goals.find((g) => g.date > t && isPending(g) && !onHold(g))?.date
+  const upcoming = !todays.length && nextDate ? goals.filter((g) => g.date === nextDate && !onHold(g)) : []
   const reviews = useMemo(() => effectiveReviews(reviewsInScope(data, scope), t).filter((r) => r.status === 'pendente' && r.dueDate <= t), [data, scope, t])
   const errors = useMemo(() => pendingErrors(scopedLogs(data, scope), t, topicPriority(data, scope.plan, t)), [data, scope, t])
   const day = planDay(data, t, { goals: todays, reviews, logs: live(data.logs), plan: scope.plan, errorCount: errors.length })
@@ -318,6 +323,7 @@ export function TodayPanel() {
           {full ? <>Você já estudou <b>{fmtMin(day.used)}</b> e fechou o limite de {fmtMin(day.limit)} do dia.</> : day.used ? <>Você já estudou <b>{fmtMin(day.used)}</b> de um limite de {fmtMin(day.limit)}.</> : <>Limite do dia: {fmtMin(day.limit)}.</>}
         </div>
       )}
+      <HoldNotice />
       {late.length > 0 && (
         <div className="late-banner">
           <span className="grow small"><b>{late.length} {late.length === 1 ? 'meta atrasada' : 'metas atrasadas'}</b> de dias anteriores ({fmtMin(late.reduce((a, g) => a + g.minutes, 0))}).</span>
@@ -341,11 +347,11 @@ export function TodayPanel() {
       {day.reviews.map((r) => <ReviewItem key={r.id} r={r} />)}
       {!day.reviews.length && <div className="small muted">{day.later.reviews.length ? 'Não cabe mais nenhuma hoje.' : 'Nenhuma pendente para hoje.'}</div>}
 
-      <div className="label mt">Metas de hoje{todays.length ? ` · ${done.length}/${todays.length}` : ''}</div>
+      {(!held || todays.length > 0 || nextDate) && <div className="label mt">Metas de hoje{todays.length ? ` · ${done.length}/${todays.length}` : ''}</div>}
       {done.map((g) => <GoalItem key={g.id} g={g} onEdit={(goal) => setForm({ goal, date: goal.date })} />)}
       {day.goals.map(({ goal: g, part }) => <GoalItem key={g.id} g={g} part={part} onSplit={part != null ? () => split(g, part) : undefined} onEdit={(goal) => setForm({ goal, date: goal.date })} />)}
       {todays.length > 0 && !done.length && !day.goals.length && <div className="small muted">As revisões ocuparam o dia. As metas novas ficam para depois.</div>}
-      {!todays.length && !nextDate && <div className="small muted">{goals.length ? 'Nenhuma meta para hoje.' : 'Nenhuma meta no calendário ainda. Crie metas em Calendário ou pelo botão + Meta.'}</div>}
+      {!todays.length && !nextDate && !held && <div className="small muted">{goals.length ? 'Nenhuma meta para hoje.' : 'Nenhuma meta no calendário ainda. Crie metas em Calendário ou pelo botão + Meta.'}</div>}
       {!todays.length && nextDate && (
         <>
           <div className="small muted">Nenhuma meta para hoje. As próximas são de {weekday(nextDate)}, {fmtDate(nextDate)}; dá para adiantar.</div>

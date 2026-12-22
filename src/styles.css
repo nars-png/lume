@@ -308,6 +308,8 @@ textarea.in { resize: vertical; min-height: 70px; }
 .goal.late { background: var(--bad-soft); }
 .late-banner { display: flex; gap: 10px; align-items: center; background: var(--bad-soft); color: var(--ink); border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; }
 .late-banner svg { color: var(--bad); }
+.hold-banner { background: var(--primary-soft); }
+.hold-banner svg { color: var(--primary); }
 .cal .day.rest { background: repeating-linear-gradient(135deg, var(--card), var(--card) 6px, var(--soft) 6px, var(--soft) 12px); }
 .cal .pill svg { vertical-align: -1px; }
 .done-ask { display: flex; gap: 8px; align-items: center; background: var(--ok-soft); color: var(--ink); border-radius: 10px; padding: 8px 10px; }

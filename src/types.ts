@@ -32,6 +32,14 @@ export interface PlanSubject {
   knowledge: number
 }
 
+/** Planejamento pausado (volta de onde parou) ou parado (volta numa volta nova do ciclo). */
+export interface PlanHold {
+  kind: 'pausa' | 'parada'
+  since: string // YYYY-MM-DD
+  /** dia da volta; sem valor = até ela decidir */
+  until?: string
+}
+
 export interface Plan extends Base {
   name: string
   org: string
@@ -40,7 +48,10 @@ export interface Plan extends Base {
   examDate?: string
   createdAt: string
   subjects: PlanSubject[]
+  /** encerrado: sai das listas e as metas pendentes somem; o histórico fica */
   archived?: boolean
+  endedAt?: string
+  hold?: PlanHold
   /** relevância de cada tópico neste plano: % das questões das provas anteriores que caíram nele
    * (cadernos do TEC). Fica no plano porque o mesmo tópico pesa diferente em cada concurso. */
   relevance?: Record<ID, number>
