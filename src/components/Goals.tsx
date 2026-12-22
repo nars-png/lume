@@ -8,7 +8,9 @@ import { TopicSelect } from './TopicSelect'
 import { addDays, fmtDate, fmtMin, today, weekday, WEEKDAYS } from '../lib/date'
 import { byDateOrder, isPending, isStudyDay, nextStudyDay, pushSchedule, reschedule, rulesOf, studyDayFrom, type Changes } from '../lib/goals'
 import type { Data, Goal, GoalKind, StudyType } from '../types'
-import { effectiveReviews, reviewsInScope, type Scope } from '../lib/stats'
+import { effectiveReviews, reviewsInScope, scopedLogs, type Scope } from '../lib/stats'
+import { pendingErrors, planDay, reviewMinutes, routineOf, topicPriority } from '../lib/routine'
+import { MockForm } from './MockForm'
 import { ReviewItem } from '../pages/Reviews'
 import { overdueGoals } from '../lib/goals'
 import { Picker } from './Picker'
@@ -33,7 +35,8 @@ export function goalLabel(data: Data, g: Goal): string {
   return g.title || [s, g.topicId ? data.topics[g.topicId]?.title : ''].filter(Boolean).join(' · ') || KIND[g.kind].l
 }
 
-export function GoalItem({ g, onEdit }: { g: Goal; onEdit?: (g: Goal) => void }) {
+/** `part`: só cabem estes minutos da meta hoje; `onSplit` leva o resto para o próximo dia de estudo */
+export function GoalItem({ g, onEdit, part, onSplit }: { g: Goal; onEdit?: (g: Goal) => void; part?: number; onSplit?: () => void }) {
   const { data } = useScope()
   const st = useStore()
   const openStudy = useUI((s) => s.openStudy)
@@ -54,6 +57,12 @@ export function GoalItem({ g, onEdit }: { g: Goal; onEdit?: (g: Goal) => void })
         {g.title && subj && <div className="xs muted">{subj.name}</div>}
         {topic && <div className="xs muted">{topic.title}</div>}
         {g.note && <div className="xs muted" style={{ whiteSpace: 'pre-wrap' }}>{g.note}</div>}
+        {part != null && (
+          <div className="row wrap small" style={{ gap: 8, marginTop: 6 }}>
+            <span>Hoje cabem <b>{fmtMin(part)}</b> desta meta.</span>
+            {onSplit && <button className="btn sm" onClick={onSplit}>Deixar {fmtMin(g.minutes - part)} para o próximo dia</button>}
+          </div>
+        )}
       </div>
       <div className="row" style={{ gap: 2 }}>
         {!g.done && g.subjectId && (
@@ -259,55 +268,106 @@ export function GoalRoutine() {
 }
 
 /**
- * Bloco "Hoje": metas do dia (ou as próximas, se hoje não tem meta), metas atrasadas e revisões do dia.
- * Usado no Início e no Ciclo; tudo vem das mesmas metas do calendário.
+ * Bloco "Hoje": o que cabe no limite do dia, na ordem do Ritmo do estudo (src/lib/routine.ts):
+ * caderno de erros/simulado, questões da teoria de ontem, revisões e conteúdo novo.
+ * O que não cabe aparece em "Fica para depois", ainda pendente. Usado no Início e no Ciclo.
  */
-export function TodayPanel({ maxReviews = 5 }: { maxReviews?: number }) {
+export function TodayPanel() {
   const { data, scope } = useScope()
+  const st = useStore()
   const go = useUI((s) => s.go)
   const t = today()
   const [form, setForm] = useState<{ goal?: Goal; date: string } | null>(null)
   const [resch, setResch] = useState<Goal[] | null>(null)
+  const [mock, setMock] = useState(false)
   const notify = useUI((s) => s.notify)
   const goals = useMemo(() => goalsInScope(data, scope).sort(byDateOrder), [data, scope])
   const todays = goals.filter((g) => g.date === t)
   const late = overdueGoals(goals, t)
   const nextDate = todays.length ? t : goals.find((g) => g.date > t && isPending(g))?.date
-  const shown = nextDate ? goals.filter((g) => g.date === nextDate) : []
-  const reviews = useMemo(
-    () => effectiveReviews(reviewsInScope(data, scope), t).filter((r) => r.status === 'pendente' && r.dueDate <= t).sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1)),
-    [data, scope, t]
-  )
-  const doneN = todays.filter((g) => g.done).length
-  const mins = shown.reduce((a, g) => a + g.minutes, 0)
+  const upcoming = !todays.length && nextDate ? goals.filter((g) => g.date === nextDate) : []
+  const reviews = useMemo(() => effectiveReviews(reviewsInScope(data, scope), t).filter((r) => r.status === 'pendente' && r.dueDate <= t), [data, scope, t])
+  const errors = useMemo(() => pendingErrors(scopedLogs(data, scope), t, topicPriority(data, scope.plan, t)), [data, scope, t])
+  const day = planDay(data, t, { goals: todays, reviews, logs: live(data.logs), plan: scope.plan, errorCount: errors.length })
+  const rt = routineOf(data.settings)
+  const done = todays.filter((g) => g.done)
+  const laterMin = day.later.reviews.reduce((a, r) => a + reviewMinutes(r, rt), 0) + day.later.goals.reduce((a, g) => a + g.minutes, 0)
+  const laterN = day.later.reviews.length + day.later.goals.length
+  const full = day.used >= day.limit
+  const revMin = day.reviews.reduce((a, r) => a + reviewMinutes(r, rt), 0)
+
+  function split(g: Goal, part: number) {
+    st.saveGoal({ ...g, minutes: part })
+    const rest = st.saveGoal({ ...g, id: undefined, minutes: g.minutes - part })
+    const rules = rulesOf(data.settings)
+    st.applyGoalChanges(reschedule(goalsInScope({ ...data, goals: useStore.getState().goals }, scope), [rest], nextStudyDay(t, rules.restDays), rules))
+    notify(`${fmtMin(g.minutes - part)} ficaram para ${fmtDate(useStore.getState().goals[rest].date)}.`)
+  }
 
   return (
     <div className="card">
       <div className="card-h">
-        <span className="label">
-          {todays.length ? `Hoje · ${weekday(t)}, ${fmtDate(t)} · ${doneN}/${todays.length} metas · ${fmtMin(mins)}` : nextDate ? `Próximas metas · ${weekday(nextDate)}, ${fmtDate(nextDate)} · ${fmtMin(mins)}` : `Hoje · ${weekday(t)}, ${fmtDate(t)}`}
-        </span>
+        <span className="label">Hoje · {weekday(t)}, {fmtDate(t)}{day.planned > 0 && ` · ${fmtMin(day.planned)} pela frente`}</span>
         <div className="row" style={{ gap: 4 }}>
           <button className="btn sm ghost" onClick={() => setForm({ date: nextDate ?? t })}><Icon name="plus" size={14} /> Meta</button>
           <button className="btn sm ghost" onClick={() => go('calendario')}>Calendário <Icon name="right" size={14} /></button>
         </div>
       </div>
+      {rt.fitDay && (
+        <div className="small muted" style={{ marginBottom: 10 }}>
+          {full ? <>Você já estudou <b>{fmtMin(day.used)}</b> e fechou o limite de {fmtMin(day.limit)} do dia.</> : day.used ? <>Você já estudou <b>{fmtMin(day.used)}</b> de um limite de {fmtMin(day.limit)}.</> : <>Limite do dia: {fmtMin(day.limit)}.</>}
+        </div>
+      )}
       {late.length > 0 && (
         <div className="late-banner">
           <span className="grow small"><b>{late.length} {late.length === 1 ? 'meta atrasada' : 'metas atrasadas'}</b> de dias anteriores ({fmtMin(late.reduce((a, g) => a + g.minutes, 0))}).</span>
           <button className="btn sm primary" onClick={() => setResch(late)}>Replanejar</button>
         </div>
       )}
-      {!todays.length && nextDate && <div className="small muted">Nenhuma meta para hoje. Estas são as próximas; dá para adiantar.</div>}
-      {shown.map((g) => <GoalItem key={g.id} g={g} onEdit={(goal) => setForm({ goal, date: goal.date })} />)}
-      {!goals.length && <div className="small muted">Nenhuma meta no calendário ainda. Crie metas em Calendário ou pelo botão + Meta.</div>}
 
-      <div className="label mt">Revisões de hoje{reviews.length ? ` · ${reviews.length}` : ''}</div>
-      {reviews.length ? reviews.slice(0, maxReviews).map((r) => <ReviewItem key={r.id} r={r} />) : <div className="small muted">Nenhuma revisão pendente para hoje.</div>}
-      {reviews.length > maxReviews && <button className="btn sm ghost mt" onClick={() => go('revisoes')}>+ {reviews.length - maxReviews} revisões <Icon name="right" size={14} /></button>}
+      {day.special.map((s) => (
+        <div key={s.kind} className="goal" style={{ borderLeftColor: 'var(--accent)' }}>
+          <div className="grow" style={{ minWidth: 0 }}>
+            <span className="tag">{s.kind === 'erros' ? 'Caderno de erros' : 'Simulado da semana'} · {fmtMin(s.minutes)}</span>
+            <div className="small" style={{ marginTop: 4 }}>
+              {s.kind === 'erros' ? <>{errors.length} {errors.length === 1 ? 'assunto' : 'assuntos'} para refazer, começando por <b>{errors[0]?.topicId ? data.topics[errors[0].topicId]?.title : data.subjects[errors[0]?.subjectId]?.name}</b>.</> : 'Faça o simulado e registre os acertos por disciplina.'}
+            </div>
+          </div>
+          {s.kind === 'erros' ? <button className="btn sm primary" onClick={() => go('erros')}>Abrir</button> : <button className="btn sm primary" onClick={() => setMock(true)}>Registrar</button>}
+        </div>
+      ))}
+
+      <div className="label mt">Questões e revisões{day.reviews.length ? ` · ${day.reviews.length} · ${fmtMin(revMin)}` : ''}</div>
+      {day.reviews.map((r) => <ReviewItem key={r.id} r={r} />)}
+      {!day.reviews.length && <div className="small muted">{day.later.reviews.length ? 'Não cabe mais nenhuma hoje.' : 'Nenhuma pendente para hoje.'}</div>}
+
+      <div className="label mt">Metas de hoje{todays.length ? ` · ${done.length}/${todays.length}` : ''}</div>
+      {done.map((g) => <GoalItem key={g.id} g={g} onEdit={(goal) => setForm({ goal, date: goal.date })} />)}
+      {day.goals.map(({ goal: g, part }) => <GoalItem key={g.id} g={g} part={part} onSplit={part != null ? () => split(g, part) : undefined} onEdit={(goal) => setForm({ goal, date: goal.date })} />)}
+      {todays.length > 0 && !done.length && !day.goals.length && <div className="small muted">As revisões ocuparam o dia. As metas novas ficam para depois.</div>}
+      {!todays.length && !nextDate && <div className="small muted">{goals.length ? 'Nenhuma meta para hoje.' : 'Nenhuma meta no calendário ainda. Crie metas em Calendário ou pelo botão + Meta.'}</div>}
+      {!todays.length && nextDate && (
+        <>
+          <div className="small muted">Nenhuma meta para hoje. As próximas são de {weekday(nextDate)}, {fmtDate(nextDate)}; dá para adiantar.</div>
+          {upcoming.map((g) => <GoalItem key={g.id} g={g} onEdit={(goal) => setForm({ goal, date: goal.date })} />)}
+        </>
+      )}
+
+      {laterN > 0 && (
+        <details className="later">
+          <summary className="small">
+            <b>Fica para depois</b>: {[day.later.reviews.length && `${day.later.reviews.length} ${day.later.reviews.length === 1 ? 'revisão' : 'revisões'}`, day.later.goals.length && `${day.later.goals.length} ${day.later.goals.length === 1 ? 'meta' : 'metas'}`].filter(Boolean).join(' e ')} ({fmtMin(laterMin)})
+          </summary>
+          <div className="xs muted" style={{ margin: '6px 0' }}>Não cabem no limite de hoje. As revisões voltam a disputar lugar amanhã, as mais cobradas primeiro.</div>
+          {day.later.reviews.map((r) => <ReviewItem key={r.id} r={r} />)}
+          {day.later.goals.map((g) => <GoalItem key={g.id} g={g} onEdit={(goal) => setForm({ goal, date: goal.date })} />)}
+          {day.later.goals.length > 0 && <button className="btn sm mt" onClick={() => setResch(day.later.goals)}><Icon name="calendar" size={14} /> Passar metas para os próximos dias</button>}
+        </details>
+      )}
 
       {form && <GoalForm goal={form.goal} date={form.date} onClose={() => setForm(null)} />}
       {resch && <RescheduleModal date={resch[0].date} initial={resch} onClose={() => setResch(null)} onDone={(_p, msg) => notify(msg)} />}
+      {mock && <MockForm onClose={() => setMock(false)} />}
     </div>
   )
 }

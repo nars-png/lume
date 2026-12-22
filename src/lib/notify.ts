@@ -3,8 +3,9 @@
 // que envia as notificações com o app fechado (scripts/notificacoes.ts).
 import type { Data, Goal, Review } from '../types'
 import { fmtMin } from './date'
-import { isPending, overdueGoals } from './goals'
+import { overdueGoals } from './goals'
 import { effectiveReviews } from './reviews'
+import { pendingErrors, planDay, topicPriority } from './routine'
 
 export interface Message {
   title: string
@@ -21,6 +22,8 @@ export interface DayAgenda {
   pendingGoals: Goal[]
   lateGoals: Goal[]
   reviews: Review[]
+  /** caderno de erros e simulado do dia */
+  special: string[]
   reminders: string[]
 }
 
@@ -36,7 +39,12 @@ export function dayAgenda(data: Data, t: string): DayAgenda {
     .filter((e) => e.date === t && !e.done)
     .sort((a, b) => (a.time ?? '99') < (b.time ?? '99') ? -1 : 1)
     .map((e) => `${e.time ? e.time + ' ' : ''}${e.kind === 'prova' ? `Prova: ${e.title}` : e.title}`)
-  return { goals, pendingGoals: goals.filter(isPending), lateGoals: overdueGoals(allGoals, t), reviews, reminders }
+  // só o que cabe no limite do dia, na mesma ordem do bloco Hoje
+  const logs = alive(data.logs)
+  const errorCount = pendingErrors(logs, t, topicPriority(data, null, t)).length
+  const day = planDay(data, t, { goals, reviews, logs, plan: null, errorCount })
+  const special = day.special.map((s) => `${s.kind === 'erros' ? 'Caderno de erros' : 'Simulado da semana'} (${fmtMin(s.minutes)})`)
+  return { goals, pendingGoals: day.goals.map((g) => g.goal), lateGoals: overdueGoals(allGoals, t), reviews: day.reviews, special, reminders }
 }
 
 function goalLabel(data: Data, g: Goal): string {
@@ -59,12 +67,13 @@ function list(items: string[], max: number): string {
 /** Resumo da manhã. Devolve null quando não há nada para hoje. */
 export function morningMessage(data: Data, t: string): Message | null {
   const a = dayAgenda(data, t)
-  if (!a.pendingGoals.length && !a.reviews.length && !a.reminders.length && !a.lateGoals.length) return null
+  if (!a.pendingGoals.length && !a.reviews.length && !a.special.length && !a.reminders.length && !a.lateGoals.length) return null
   const parts: string[] = []
   const head: string[] = []
   if (a.pendingGoals.length) head.push(`${plural(a.pendingGoals.length, 'meta', 'metas')} (${fmtMin(a.pendingGoals.reduce((s, g) => s + g.minutes, 0))})`)
   if (a.reviews.length) head.push(plural(a.reviews.length, 'revisão', 'revisões'))
   if (a.reminders.length) parts.push(...a.reminders.map((r) => `📌 ${r}`))
+  if (a.special.length) parts.push(list(a.special, 2))
   if (a.pendingGoals.length) parts.push(list(a.pendingGoals.map((g) => goalLabel(data, g)), 4))
   if (a.reviews.length) parts.push(`Revisar: ${a.reviews.slice(0, 3).map((r) => reviewLabel(data, r)).join(', ')}${a.reviews.length > 3 ? ` e mais ${a.reviews.length - 3}` : ''}`)
   if (a.lateGoals.length) parts.push(`${plural(a.lateGoals.length, 'meta atrasada', 'metas atrasadas')} de dias anteriores`)
@@ -82,7 +91,7 @@ export function eveningMessage(data: Data, t: string): Message | null {
   const falta: string[] = []
   if (a.pendingGoals.length) falta.push(plural(a.pendingGoals.length, 'meta', 'metas'))
   if (a.reviews.length) falta.push(plural(a.reviews.length, 'revisão', 'revisões'))
-  const done = a.goals.length - a.pendingGoals.length
+  const done = a.goals.filter((g) => g.done).length
   return {
     title: `Ainda falta${a.pendingGoals.length + a.reviews.length > 1 ? 'm' : ''} ${falta.join(' e ')} hoje`,
     body: [

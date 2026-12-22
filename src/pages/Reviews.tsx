@@ -8,6 +8,7 @@ import { TopicSelect } from '../components/TopicSelect'
 import { TYPE_LABEL } from '../components/StudyForm'
 import { effectiveReviews, reviewsInScope, totals } from '../lib/stats'
 import { fmtDate, fmtMin, today, weekday, relDays, addDays } from '../lib/date'
+import { reviewMinutes, routineOf } from '../lib/routine'
 import type { ID, Review } from '../types'
 import { Picker } from '../components/Picker'
 
@@ -87,7 +88,8 @@ export function ReviewItem({ r }: { r: Review }) {
   const late = r.status === 'pendente' && r.dueDate < today()
   const done = r.status === 'feita'
   const close = () => setMenu('')
-  const review = () => openStudy({ type: 'revisao', topicId: r.topicId, subjectId: r.subjectId, reviewId: r.id })
+  const quest = r.kind === 'questoes'
+  const review = () => openStudy({ type: quest ? 'questoes' : 'revisao', topicId: r.topicId, subjectId: r.subjectId, reviewId: r.id })
   return (
     <div className={'rev-item' + (done ? ' done' : '') + (r.status === 'ignorada' ? ' ignored' : '')}>
       <label className="rev-check" data-tip={done ? 'Voltar para pendente' : 'Marcar como feita, sem registro de estudo'}>
@@ -96,7 +98,8 @@ export function ReviewItem({ r }: { r: Review }) {
       <div className="grow" style={{ minWidth: 0 }}>
         <div className="row wrap" style={{ gap: 8 }}>
           <b className="rev-title">{t?.title ?? '(tópico removido)'}</b>
-          <span className="tag">Revisão de {r.intervalDays} {r.intervalDays === 1 ? 'dia' : 'dias'}</span>
+          {quest ? <span className="tag ok">Questões do dia seguinte · revisão de 24h</span> : <span className="tag">Revisão de {r.intervalDays} {r.intervalDays === 1 ? 'dia' : 'dias'}</span>}
+          {r.status === 'pendente' && <span className="xs muted">{fmtMin(reviewMinutes(r, routineOf(data.settings)))}</span>}
           {r.difficulty && <span className={'tag ' + DIFF[r.difficulty].c}>{DIFF[r.difficulty].l}</span>}
           {late && <span className="tag bad">atrasada {relDays(r.dueDate)}</span>}
         </div>
@@ -111,7 +114,7 @@ export function ReviewItem({ r }: { r: Review }) {
       </div>
       {r.status === 'pendente' && (
         <button className="btn sm primary" onClick={review}>
-          <Icon name="play" size={13} /> <span className="hide-m">Revisar agora</span>
+          <Icon name="play" size={13} /> <span className="hide-m">{quest ? 'Fazer questões' : 'Revisar agora'}</span>
         </button>
       )}
       <div style={{ position: 'relative' }}>

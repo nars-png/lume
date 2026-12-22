@@ -1,4 +1,5 @@
 import { TodayPanel } from '../components/Goals'
+import { RoutineCard } from '../components/Routine'
 import { useState } from 'react'
 import { useScope } from '../hooks'
 import { useStore, live, uid } from '../store'
@@ -76,7 +77,7 @@ function PlanCycle({ plan }: { plan: Plan }) {
   const R = 60, C = 2 * Math.PI * R
   return (
     <div className="stack">
-      <TodayPanel maxReviews={3} />
+      <TodayPanel />
       <div className="grid g-main">
         <div className="card">
           <div className="card-h">
@@ -145,6 +146,7 @@ function PlanCycle({ plan }: { plan: Plan }) {
               <button className="btn sm ghost mt" onClick={() => confirm('Recomeçar a volta do zero a partir de agora?') && st.saveCycle({ ...cycle, roundStart: today(), roundStartTs: Date.now() })}>Recomeçar volta</button>
             )}
           </div>
+          <RoutineCard />
           <div className="card small muted">
             O progresso do ciclo usa os registros de estudo deste plano desde o início da volta, incluindo os que foram feitos em tópicos compartilhados com outros planos.
           </div>

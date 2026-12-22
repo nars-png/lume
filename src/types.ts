@@ -52,6 +52,9 @@ export interface Plan extends Base {
 
 export type StudyType = 'teoria' | 'questoes' | 'revisao' | 'leitura' | 'videoaula'
 
+/** por que errou a questão */
+export type ErrorCause = 'lei' | 'juris' | 'teoria' | 'memoria' | 'atencao'
+
 export interface StudyLog extends Base {
   date: string // YYYY-MM-DD
   subjectId: ID
@@ -63,6 +66,10 @@ export interface StudyLog extends Base {
   pages: number
   note: string
   reviewId?: ID
+  /** motivos das questões erradas; a soma pode ser menor que o total de erros */
+  errors?: Partial<Record<ErrorCause, number>>
+  /** estudo feito no caderno de erros ou num simulado */
+  routine?: 'erros' | 'simulado'
   /** meta do calendário que este estudo cumpriu */
   goalId?: ID
   /** quando o estudo foi registrado (ms). Registros antigos não têm. */
@@ -79,6 +86,8 @@ export interface Review extends Base {
   sourceDate: string
   status: ReviewStatus
   doneAt?: string
+  /** questões no dia seguinte à teoria, valendo como revisão de 24h */
+  kind?: 'questoes'
   /** como foi a revisão, marcado pela estudante */
   difficulty?: 'facil' | 'media' | 'dificil'
 }
@@ -145,6 +154,21 @@ export interface PushDevice extends Base {
   eveningHour: number | null
 }
 
+/** Ritmo do estudo: o que entra no dia e quanto tempo cada coisa leva (ver src/lib/routine.ts) */
+export interface Routine {
+  /** teoria hoje gera questões do mesmo assunto amanhã */
+  nextDayQuestions: boolean
+  /** mostrar só o que cabe no limite do dia */
+  fitDay: boolean
+  questionsMin: number
+  reviewMin: number
+  /** dia da semana (0 = domingo) ou null = desligado */
+  errorsDay: number | null
+  errorsMin: number
+  mockDay: number | null
+  mockMin: number
+}
+
 export interface Settings {
   updatedAt: number
   reviewIntervals: number[]
@@ -156,6 +180,7 @@ export interface Settings {
   goalDayMin?: number
   /** dias da semana sem estudo, 0 = domingo */
   restDays?: number[]
+  routine?: Partial<Routine>
   /** correções pontuais de dados já aplicadas (ver src/lib/fixes.ts) */
   fixes?: string[]
   /** desempenho mínimo desejado nas questões (%), usado no filtro do edital (padrão 70) */

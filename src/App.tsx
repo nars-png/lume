@@ -18,6 +18,7 @@ import Catalog from './pages/Catalog'
 import CyclePage from './pages/Cycle'
 import CalendarPage from './pages/Calendar'
 import Reviews from './pages/Reviews'
+import Errors from './pages/Errors'
 import History from './pages/History'
 import Stats from './pages/Stats'
 import SettingsPage from './pages/Settings'
@@ -30,6 +31,7 @@ const NAV: { p: Page; l: string; i: string; sub: string }[] = [
   { p: 'ciclo', l: 'Ciclo de estudos', i: 'cycle', sub: 'Disciplinas em rodízio, sem depender do dia da semana' },
   { p: 'calendario', l: 'Calendário', i: 'calendar', sub: 'Estudos, revisões, provas e lembretes por dia' },
   { p: 'revisoes', l: 'Revisões', i: 'review', sub: 'Revisões espaçadas agendadas automaticamente' },
+  { p: 'erros', l: 'Caderno de erros', i: 'book', sub: 'Onde você erra, por que erra e o que fazer com isso' },
   { p: 'historico', l: 'Histórico', i: 'history', sub: 'Todos os seus registros de estudo' },
   { p: 'estatisticas', l: 'Estatísticas', i: 'chart', sub: 'Sua evolução nos estudos' },
   { p: 'catalogo', l: 'Disciplinas e tópicos', i: 'layers', sub: 'Catálogo compartilhado entre os planos e vínculos entre editais' },
@@ -45,6 +47,7 @@ function PageView({ page }: { page: Page }) {
     case 'ciclo': return <CyclePage />
     case 'calendario': return <CalendarPage />
     case 'revisoes': return <Reviews />
+    case 'erros': return <Errors />
     case 'historico': return <History />
     case 'estatisticas': return <Stats />
     case 'ajustes': return <SettingsPage />
@@ -116,9 +119,9 @@ export default function App() {
           <small>Estudos</small>
           <b className="lume-word">Lume</b>
         </div>
-        <nav className="nav">{NAV.slice(0, 8).map(navBtn)}</nav>
+        <nav className="nav">{NAV.slice(0, 9).map(navBtn)}</nav>
         <div className="sep">Organização</div>
-        <nav className="nav">{NAV.slice(8).map(navBtn)}</nav>
+        <nav className="nav">{NAV.slice(9).map(navBtn)}</nav>
         <div className="grow" />
         <div className="sync-pill" title={sync.detail}>
           <span className="dot" style={{ background: sync.color }} /> {sync.label}
