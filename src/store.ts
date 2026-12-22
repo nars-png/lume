@@ -6,6 +6,7 @@ import type { Changes } from './lib/goals'
 import { restartCycle, resumePreview, type ResumeOptions } from './lib/hold'
 import { COLLECTIONS } from './types'
 import { addDays, today } from './lib/date'
+import { isTheory, routineOf } from './lib/routine'
 import { normPalette, type PaletteId } from './themes'
 import { DEFAULT_SOUNDS, type SoundSettings } from './lib/sounds'
 
@@ -111,8 +112,9 @@ interface Actions {
   removeTopicFromPlan(planId: ID, topicId: ID): void
   /** muda o pai e a ordem de um tópico (preserva estudos, revisões e conclusão) */
   moveTopic(m: Move): void
-  /** reviews: auto = agenda só se o tópico não tem revisões pendentes; yes = agenda (refaz as pendentes); no = não agenda */
-  saveLog(l: Draft<StudyLog>, opts?: { markDone?: boolean; reviews?: 'auto' | 'yes' | 'no'; intervals?: number[] }): ID
+  /** questions: teoria gera questões no dia seguinte (padrão: o que está no Ritmo do estudo).
+   * reviews: auto = agenda só se o tópico não tem revisões pendentes; yes = agenda (refaz as pendentes); no = não agenda */
+  saveLog(l: Draft<StudyLog>, opts?: { markDone?: boolean; reviews?: 'auto' | 'yes' | 'no'; intervals?: number[]; questions?: boolean }): ID
   scheduleReviews(topicId: ID, subjectId: ID, fromDate: string, intervals?: number[]): void
   setReviewStatus(id: ID, status: Review['status']): void
   rescheduleReview(id: ID, date: string): void
@@ -259,6 +261,13 @@ export const useStore = create<Store>()(
             const pending = Object.values(get().reviews).filter((r) => !r.deleted && r.topicId === l.topicId && r.status === 'pendente')
             if (rv === 'yes') pending.forEach((r) => put('reviews', { ...r, deleted: true }))
             if (rv === 'yes' || !pending.length) get().scheduleReviews(l.topicId, l.subjectId, l.date, opts?.intervals)
+          }
+          // cada dia de teoria pede questões no dia seguinte, mesmo que o assunto já tenha revisões agendadas
+          if (isNew && l.topicId && isTheory(l.type) && (opts?.questions ?? routineOf(get().settings).nextDayQuestions)) {
+            const due = addDays(l.date, 1)
+            const same = Object.values(get().reviews).find((r) => !r.deleted && r.topicId === l.topicId && r.status === 'pendente' && r.dueDate === due)
+            if (same) put('reviews', { ...same, kind: 'questoes' })
+            else put('reviews', { id: uid(), updatedAt: now(), topicId: l.topicId, subjectId: l.subjectId, intervalDays: 1, sourceDate: l.date, dueDate: due, status: 'pendente', kind: 'questoes' })
           }
           if (l.goalId) get().setGoalDone(l.goalId, true)
           if (opts?.markDone && l.topicId) get().toggleTopicDone(l.topicId, true)

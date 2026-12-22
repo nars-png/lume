@@ -6,9 +6,11 @@ import { Modal } from './ui'
 import { TopicSelect } from './TopicSelect'
 import { Picker } from './Picker'
 import { Icon } from './Icon'
-import { fmtDate, today } from '../lib/date'
+import { addDays, fmtDate, today } from '../lib/date'
 import { plansWithTopic } from '../lib/tree'
-import type { StudyLog, StudyType } from '../types'
+import type { ErrorCause, StudyLog, StudyType } from '../types'
+import { isTheory, routineOf, sumErrors } from '../lib/routine'
+import { CausePicker } from './CausePicker'
 import { planSubjectOf } from '../lib/stats'
 
 export const TYPES: { v: StudyType; l: string }[] = [
@@ -48,10 +50,13 @@ export function StudyForm() {
     ? live(data.reviews).filter((r) => r.topicId === topicId && r.status === 'pendente').sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1))
     : []
   const [sched, setSched] = useState<boolean | null>(null)
-  const schedOn = sched ?? (!pendingRev.length && type !== 'revisao')
+  const schedOn = sched ?? (!pendingRev.length && type !== 'revisao' && !pre.routine)
   const revCandidate = !pre.reviewId && type === 'revisao' ? pendingRev[0] : undefined
   const [markRev, setMarkRev] = useState(true)
   const [ivs, setIvs] = useState<number[]>(data.settings.reviewIntervals)
+  const [askQ, setAskQ] = useState(() => routineOf(data.settings).nextDayQuestions)
+  const nextDay = !pre.id && !!topicId && isTheory(type)
+  const [errors, setErrors] = useState<Partial<Record<ErrorCause, number>>>(pre.errors ?? {})
   const [addIv, setAddIv] = useState<string | null>(null)
   const commitIv = () => {
     const v = parseInt(addIv ?? '')
@@ -67,13 +72,15 @@ export function StudyForm() {
   const qr = parseInt(qRight) || 0
   const qt = parseInt(qTotal) || 0
   const valid = !!subjectId && (minutes > 0 || qt > 0 || (parseInt(pages) || 0) > 0) && qr <= qt
+  const wrong = Math.max(0, qt - qr)
+  const errorsOver = sumErrors(errors) > wrong
 
   function save() {
-    if (!valid || !subjectId) return
+    if (!valid || !subjectId || errorsOver) return
     const realSubject = topicId ? data.topics[topicId]?.subjectId ?? subjectId : subjectId
     saveLog(
-      { id: pre.id, date, subjectId: realSubject, topicId, type, minutes, qRight: qr, qTotal: qt, pages: parseInt(pages) || 0, note, reviewId: pre.reviewId ?? (revCandidate && markRev ? revCandidate.id : undefined), goalId: pre.goalId },
-      { markDone, reviews: pre.id || !topicId || !schedOn || !ivs.length ? 'no' : 'yes', intervals: ivs }
+      { id: pre.id, date, subjectId: realSubject, topicId, type, minutes, qRight: qr, qTotal: qt, pages: parseInt(pages) || 0, note, reviewId: pre.reviewId ?? (revCandidate && markRev ? revCandidate.id : undefined), goalId: pre.goalId, routine: pre.routine, createdAt: pre.createdAt, errors: sumErrors(errors) ? errors : undefined },
+      { markDone, reviews: pre.id || !topicId || !schedOn || !ivs.length ? 'no' : 'yes', intervals: ivs, questions: nextDay && askQ }
     )
     notify(sharedWith.length > 1 ? `Estudo registrado. Contou para ${sharedWith.length} planos.` : 'Estudo registrado.')
     close()
@@ -81,12 +88,12 @@ export function StudyForm() {
 
   return (
     <Modal
-      title={pre.id ? 'Editar estudo' : pre.reviewId ? 'Registrar revisão' : 'Registrar estudo'}
+      title={pre.id ? 'Editar estudo' : pre.routine === 'erros' ? 'Caderno de erros' : pre.reviewId ? 'Registrar revisão' : 'Registrar estudo'}
       onClose={close}
       footer={
         <>
           <button className="btn ghost" onClick={close}>Cancelar</button>
-          <button className="btn primary" disabled={!valid} onClick={save}>
+          <button className="btn primary" disabled={!valid || errorsOver} onClick={save}>
             <Icon name="check" /> Salvar
           </button>
         </>
@@ -142,6 +149,11 @@ export function StudyForm() {
             Este tópico está em <b>{sharedWith.length} planos</b> ({sharedWith.join(', ')}). O registro conta para todos eles.
           </span>
         </div>
+      )}
+      {nextDay && (
+        <label className="check">
+          <input type="checkbox" checked={askQ} onChange={(e) => setAskQ(e.target.checked)} /> Resolver questões deste assunto em {fmtDate(addDays(date, 1))} (vale como revisão de 24h)
+        </label>
       )}
       {topicId && !pre.id && (
         <div className="stack" style={{ gap: 8 }}>
@@ -204,6 +216,7 @@ export function StudyForm() {
         </label>
       </div>
       {qr > qt && <div className="small" style={{ color: 'var(--bad)' }}>Os acertos não podem passar do total de questões.</div>}
+      {wrong > 0 && <CausePicker wrong={wrong} value={errors} onChange={setErrors} />}
       <label className="field">
         <span>Comentário</span>
         <textarea className="in" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Material usado, dúvidas, onde parou…" />
