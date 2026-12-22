@@ -17,7 +17,7 @@ App web (PWA) para planejar e registrar estudos, feito do zero. Funciona no comp
 
 ## Funções
 
-Início (painel) · Planos · Edital verticalizado (importar texto do edital, buscar edital na web, inserir/editar tópicos e subtópicos) · Ciclo de estudos (montado por peso na prova e domínio) · Calendário (metas com data, estudos, revisões, provas, lembretes) · Remarcar metas: uma meta, várias ou o dia inteiro para o próximo dia de estudo ou uma data escolhida; as metas seguintes são empurradas sem passar do limite diário e pulando os dias de folga; também dá para empurrar o cronograma inteiro N dias e replanejar as atrasadas · Revisões espaçadas (1, 7, 14, 30, 60 e 120 dias, configurável) · Histórico · Estatísticas · Cronômetro, timer e pomodoro (pausas curtas e longas) · Metas semanais · Backup em JSON · Tema escuro.
+Início (painel) · Planos · Edital verticalizado (importar texto do edital, buscar edital na web, inserir/editar tópicos e subtópicos) · Ciclo de estudos (montado por peso na prova e domínio) · Calendário (metas com data, estudos, revisões, provas, lembretes) · Remarcar metas: uma meta, várias ou o dia inteiro para o próximo dia de estudo ou uma data escolhida; as metas seguintes são empurradas sem passar do limite diário e pulando os dias de folga; também dá para empurrar o cronograma inteiro N dias e replanejar as atrasadas · Pausar, parar, retomar em data marcada, encerrar ou apagar o planejamento de um plano, sem perder o histórico · Revisões espaçadas (1, 7, 14, 30, 60 e 120 dias, configurável) · Histórico · Estatísticas · Cronômetro, timer e pomodoro (pausas curtas e longas) · Metas semanais · Backup em JSON · Tema escuro.
 
 ## Como usar sem instalar nada
 

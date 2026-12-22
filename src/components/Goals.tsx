@@ -12,6 +12,8 @@ import { effectiveReviews, reviewsInScope, type Scope } from '../lib/stats'
 import { ReviewItem } from '../pages/Reviews'
 import { overdueGoals } from '../lib/goals'
 import { Picker } from './Picker'
+import { goalVisible, holdOf } from '../lib/hold'
+import { HoldNotice } from './PlanStatus'
 
 export const GOAL_KINDS: { v: GoalKind; l: string; color: string }[] = [
   { v: 'estudo', l: 'Estudo', color: 'var(--primary)' },
@@ -23,9 +25,9 @@ export const GOAL_KINDS: { v: GoalKind; l: string; color: string }[] = [
 export const KIND = Object.fromEntries(GOAL_KINDS.map((k) => [k.v, k])) as Record<GoalKind, (typeof GOAL_KINDS)[number]>
 const STUDY_TYPE: Record<GoalKind, StudyType> = { estudo: 'teoria', questoes: 'questoes', revisao: 'revisao', resumo: 'leitura', especial: 'teoria' }
 
-/** metas do escopo atual: sem plano, ou do plano ativo */
+/** metas do escopo atual: sem plano, ou do plano ativo (sem as pendentes de planos parados ou encerrados) */
 export function goalsInScope(data: Data, scope: Scope): Goal[] {
-  return live(data.goals).filter((g) => !scope.plan || !g.planId || g.planId === scope.plan.id)
+  return live(data.goals).filter((g) => goalVisible(data, g)).filter((g) => !scope.plan || !g.planId || g.planId === scope.plan.id)
 }
 
 export function goalLabel(data: Data, g: Goal): string {
@@ -271,9 +273,11 @@ export function TodayPanel({ maxReviews = 5 }: { maxReviews?: number }) {
   const notify = useUI((s) => s.notify)
   const goals = useMemo(() => goalsInScope(data, scope).sort(byDateOrder), [data, scope])
   const todays = goals.filter((g) => g.date === t)
+  // as metas de um plano pausado só aparecem aqui no dia da volta
+  const onHold = (g: Goal) => !!g.planId && !!holdOf(data.plans[g.planId], t)
   const late = overdueGoals(goals, t)
-  const nextDate = todays.length ? t : goals.find((g) => g.date > t && isPending(g))?.date
-  const shown = nextDate ? goals.filter((g) => g.date === nextDate) : []
+  const nextDate = todays.length ? t : goals.find((g) => g.date > t && isPending(g) && !onHold(g))?.date
+  const shown = nextDate ? goals.filter((g) => g.date === nextDate && (nextDate === t || !onHold(g))) : []
   const reviews = useMemo(
     () => effectiveReviews(reviewsInScope(data, scope), t).filter((r) => r.status === 'pendente' && r.dueDate <= t).sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1)),
     [data, scope, t]
@@ -292,6 +296,7 @@ export function TodayPanel({ maxReviews = 5 }: { maxReviews?: number }) {
           <button className="btn sm ghost" onClick={() => go('calendario')}>Calendário <Icon name="right" size={14} /></button>
         </div>
       </div>
+      <HoldNotice />
       {late.length > 0 && (
         <div className="late-banner">
           <span className="grow small"><b>{late.length} {late.length === 1 ? 'meta atrasada' : 'metas atrasadas'}</b> de dias anteriores ({fmtMin(late.reduce((a, g) => a + g.minutes, 0))}).</span>
@@ -300,7 +305,7 @@ export function TodayPanel({ maxReviews = 5 }: { maxReviews?: number }) {
       )}
       {!todays.length && nextDate && <div className="small muted">Nenhuma meta para hoje. Estas são as próximas; dá para adiantar.</div>}
       {shown.map((g) => <GoalItem key={g.id} g={g} onEdit={(goal) => setForm({ goal, date: goal.date })} />)}
-      {!goals.length && <div className="small muted">Nenhuma meta no calendário ainda. Crie metas em Calendário ou pelo botão + Meta.</div>}
+      {!goals.length && !holdOf(scope.plan, t) && <div className="small muted">Nenhuma meta no calendário ainda. Crie metas em Calendário ou pelo botão + Meta.</div>}
 
       <div className="label mt">Revisões de hoje{reviews.length ? ` · ${reviews.length}` : ''}</div>
       {reviews.length ? reviews.slice(0, maxReviews).map((r) => <ReviewItem key={r.id} r={r} />) : <div className="small muted">Nenhuma revisão pendente para hoje.</div>}

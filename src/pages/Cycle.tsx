@@ -9,6 +9,8 @@ import { scopedLogs, planSubjectOf, type Scope } from '../lib/stats'
 import { fmtMin, today, fmtDate } from '../lib/date'
 import type { Cycle, CycleItem, Data, Plan } from '../types'
 import { Picker } from '../components/Picker'
+import { HoldNotice } from '../components/PlanStatus'
+import { holdOf } from '../lib/hold'
 
 export function cycleProgress(data: Data, scope: Scope, c: Cycle) {
   const logs = scopedLogs(data, scope).filter((l) => l.date > c.roundStart || (l.date === c.roundStart && l.updatedAt >= c.roundStartTs))
@@ -59,6 +61,7 @@ function PlanCycle({ plan }: { plan: Plan }) {
   if (!cycle) {
     return (
       <div className="card">
+        <HoldNotice />
         <Empty title="Nenhum ciclo montado para este plano">
           <p>No ciclo, as disciplinas se revezam numa ordem fixa, sem depender do dia da semana. Se você estudou menos hoje, o ciclo continua de onde parou.</p>
           <button className="btn primary" onClick={() => setWizard(true)} disabled={!plan.subjects.length}><Icon name="cycle" /> Montar ciclo</button>
@@ -69,6 +72,7 @@ function PlanCycle({ plan }: { plan: Plan }) {
     )
   }
   const pr = cycleProgress(data, scope, cycle)
+  const held = holdOf(plan, today())
   const finished = pr.total > 0 && pr.done >= pr.total
 
   // anel
@@ -88,7 +92,7 @@ function PlanCycle({ plan }: { plan: Plan }) {
           </div>
           {pr.items.map((it, idx) => {
             const s = data.subjects[it.subjectId]
-            const isNext = pr.next?.id === it.id
+            const isNext = !held && pr.next?.id === it.id
             return (
               <div key={it.id} className="list-item" style={{ background: isNext ? 'var(--primary-soft)' : undefined, borderRadius: isNext ? 10 : 0, padding: '10px 8px' }}>
                 <span className="xs muted" style={{ width: 18 }}>{idx + 1}</span>

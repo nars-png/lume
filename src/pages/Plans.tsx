@@ -5,6 +5,8 @@ import { useUI } from '../uiStore'
 import { Icon } from '../components/Icon'
 import { Bar, Modal, PctTag, Empty } from '../components/ui'
 import { editalProgress, scopeOf, scopedLogs, totals } from '../lib/stats'
+import { PlanStatusModal } from '../components/PlanStatus'
+import { holdLabel, holdOf, resumeLabel } from '../lib/hold'
 import { fmtDate, fmtMin, today } from '../lib/date'
 import type { Plan } from '../types'
 
@@ -13,6 +15,7 @@ export default function Plans() {
   const setUI = useStore((s) => s.setUI)
   const go = useUI((s) => s.go)
   const [edit, setEdit] = useState<Partial<Plan> | null>(null)
+  const [status, setStatus] = useState<Plan | null>(null)
   const plans = live(data.plans).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))
   const active = plans.filter((p) => !p.archived)
   const archived = plans.filter((p) => p.archived)
@@ -30,6 +33,7 @@ export default function Plans() {
     const tt = totals(scopedLogs(data, sc))
     const pr = editalProgress(data, sc)
     const sh = sharedCount(p)
+    const hold = holdOf(p, today())
     return (
       <div key={p.id} className="card" style={{ cursor: 'pointer' }} onClick={() => { setUI({ activePlanId: p.id }); go('edital') }}>
         <div className="row wrap" style={{ gap: 18 }}>
@@ -40,7 +44,11 @@ export default function Plans() {
               {[p.org, p.role].filter(Boolean).join(' · ')} {p.org || p.role ? '·' : ''} criado em {fmtDate(p.createdAt, true)}
               {p.examDate && <> · prova em {fmtDate(p.examDate, true)}</>}
             </div>
-            {sh > 0 && <div className="tag warn" style={{ marginTop: 6 }}><Icon name="link" size={12} /> {sh} tópicos em comum com outros planos</div>}
+            <div className="row wrap" style={{ gap: 6, marginTop: 6 }}>
+            {hold && <div className="tag pri"><Icon name={hold.kind === 'parada' ? 'stop' : 'pause'} size={12} /> {holdLabel(hold)}</div>}
+            {p.archived && p.endedAt && <div className="tag">Encerrado em {fmtDate(p.endedAt, true)}</div>}
+            {sh > 0 && <div className="tag warn"><Icon name="link" size={12} /> {sh} tópicos em comum com outros planos</div>}
+            </div>
           </div>
           <div style={{ minWidth: 130 }}>
             <div className="label">Avanço no edital</div>
@@ -58,6 +66,7 @@ export default function Plans() {
             <div className="label">Desempenho</div>
             <PctTag pct={tt.pct} />
           </div>
+          <button className="btn sm" onClick={(e) => { e.stopPropagation(); setStatus(p) }}><Icon name={hold || p.archived ? 'play' : 'pause'} size={14} /> {p.archived ? 'Reabrir' : hold ? resumeLabel(hold) : 'Pausar'}</button>
           <button className="btn icon ghost" onClick={(e) => { e.stopPropagation(); setEdit(p) }} aria-label="Editar plano"><Icon name="edit" /></button>
         </div>
       </div>
@@ -80,10 +89,11 @@ export default function Plans() {
       {!active.length && <div className="card"><Empty title="Nenhum plano ainda">Crie um plano para cada concurso que você está estudando.</Empty></div>}
       {archived.length > 0 && (
         <>
-          <div className="label mt">Arquivados</div>
+          <div className="label mt">Encerrados</div>
           {archived.map(card)}
         </>
       )}
+      {status && <PlanStatusModal plan={status} onClose={() => setStatus(null)} />}
       {edit && <PlanModal plan={edit} onClose={() => setEdit(null)} />}
     </div>
   )
@@ -91,7 +101,7 @@ export default function Plans() {
 
 export function PlanModal({ plan, onClose }: { plan: Partial<Plan>; onClose: () => void }) {
   const savePlan = useStore((s) => s.savePlan)
-  const remove = useStore((s) => s.remove)
+  const [status, setStatus] = useState(false)
   const setUI = useStore((s) => s.setUI)
   const go = useUI((s) => s.go)
   const n = Object.keys(useStore.getState().plans).length
@@ -106,18 +116,14 @@ export function PlanModal({ plan, onClose }: { plan: Partial<Plan>; onClose: () 
     }
     onClose()
   }
+  if (status) return <PlanStatusModal plan={plan as Plan} onClose={onClose} />
   return (
     <Modal
       title={plan.id ? 'Editar plano' : 'Novo plano'}
       onClose={onClose}
       footer={
         <>
-          {plan.id && (
-            <>
-              <button className="btn ghost danger" onClick={() => { if (confirm('Excluir este plano? Os estudos registrados e os tópicos do catálogo continuam salvos.')) { remove('plans', plan.id!); onClose() } }}>Excluir</button>
-              <button className="btn ghost" onClick={() => { savePlan({ ...(plan as Plan), archived: !plan.archived }); onClose() }}>{plan.archived ? 'Reativar' : 'Arquivar'}</button>
-            </>
-          )}
+          {plan.id && <button className="btn ghost" onClick={() => setStatus(true)}>{plan.archived ? 'Reabrir ou apagar' : 'Pausar, encerrar ou apagar'}</button>}
           <div className="grow" />
           <button className="btn primary" disabled={!f.name.trim()} onClick={save}>Salvar</button>
         </>
