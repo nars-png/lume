@@ -4,6 +4,7 @@
 import type { Data, Goal, Review } from '../types'
 import { fmtMin } from './date'
 import { isPending, overdueGoals } from './goals'
+import { goalVisible } from './hold'
 import { effectiveReviews } from './reviews'
 
 export interface Message {
@@ -26,7 +27,7 @@ export interface DayAgenda {
 
 /** O que há para hoje, em todos os planos. `t` = data de hoje (YYYY-MM-DD) no fuso do aparelho. */
 export function dayAgenda(data: Data, t: string): DayAgenda {
-  const allGoals = alive(data.goals).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.order - b.order))
+  const allGoals = alive(data.goals).filter((g) => goalVisible(data, g)).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.order - b.order))
   const goals = allGoals.filter((g) => g.date === t)
   const topicOk = (r: Review) => data.topics?.[r.topicId] && !data.topics[r.topicId].deleted
   const reviews = effectiveReviews(alive(data.reviews).filter(topicOk), t)

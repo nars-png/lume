@@ -12,6 +12,7 @@ import { TodayPanel, goalsInScope } from '../components/Goals'
 import { RemindersCard } from '../components/Reminders'
 import { WeeklyGoalsModal } from '../components/WeeklyGoals'
 import { weeklyTargets } from '../lib/weekly'
+import { holdOf } from '../lib/hold'
 import { quoteOfDay } from '../lib/quotes'
 import { bestStreak, dayMarks, minutesByDay } from '../lib/consistency'
 
@@ -122,7 +123,7 @@ export default function Home() {
       <div className="grid g-main">
         <div className="stack">
           <TodayPanel />
-          {cyc && cyc.next && (
+          {cyc && cyc.next && !holdOf(scope.plan, t) && (
             <div className="card">
               <div className="card-h">
                 <span className="label">Próximo no ciclo</span>

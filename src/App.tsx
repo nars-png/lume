@@ -9,7 +9,8 @@ import { Timer } from './components/Timer'
 import { ReminderAlarms } from './components/Reminders'
 import { HoverTip } from './components/HoverTip'
 import { useSync, useSyncStatus } from './lib/sync'
-import { GRAMATICA_FIX, RELEVANCIA_FIX, RELEVANCIA_UFC_FIX, gramaticaFix, relevanceFix } from './lib/fixes'
+import { GRAMATICA_FIX, PAUSA_NUCLEO, PAUSA_NUCLEO_FIX, RELEVANCIA_FIX, RELEVANCIA_UFC_FIX, gramaticaFix, relevanceFix } from './lib/fixes'
+import { today } from './lib/date'
 import { TEC_RELEVANCE, UFC_RELEVANCE } from './lib/relevanceData'
 import Home from './pages/Home'
 import Plans from './pages/Plans'
@@ -101,6 +102,16 @@ export default function App() {
       relevanceFix(data, table).forEach((p) => st.savePlan(p))
       st.updateSettings({ fixes: [...(useStore.getState().settings.fixes ?? []), fix] })
     }
+  }, [data, syncState.status, syncState.lastSync])
+
+  // pausa do Núcleo Jurídico pedida em 22/12/2026: aplica uma vez; depois ela muda a data em Planos
+  useEffect(() => {
+    const ready = syncState.status === 'off' || syncState.status === 'signed-out' || !!syncState.lastSync
+    const plan = data.plans[PAUSA_NUCLEO.planId]
+    if (!ready || !plan || plan.deleted || data.settings.fixes?.includes(PAUSA_NUCLEO_FIX)) return
+    const st = useStore.getState()
+    if (!plan.hold && !plan.archived && today() < PAUSA_NUCLEO.until) st.resumePlan(plan.id, { date: PAUSA_NUCLEO.until, mode: 'continuar', kind: 'pausa' })
+    st.updateSettings({ fixes: [...(useStore.getState().settings.fixes ?? []), PAUSA_NUCLEO_FIX] })
   }, [data, syncState.status, syncState.lastSync])
 
   const navBtn = (n: (typeof NAV)[number]): ReactNode => (
