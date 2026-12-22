@@ -167,6 +167,8 @@ export interface Routine {
   errorsMin: number
   mockDay: number | null
   mockMin: number
+  /** disciplinas do último simulado, por plano ('all' = todos os planos): a próxima lista começa por elas */
+  mockSubjects?: Record<ID, ID[]>
 }
 
 export interface Settings {

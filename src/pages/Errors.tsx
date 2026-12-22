@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useScope } from '../hooks'
+import { live } from '../store'
 import { useUI } from '../uiStore'
 import { Icon } from '../components/Icon'
 import { Bar, Empty } from '../components/ui'
@@ -27,9 +28,9 @@ export default function Errors() {
   const fits = Math.max(1, Math.floor(rt.errorsMin / PER_TOPIC_MIN))
   const shown = all ? pending : pending.slice(0, fits)
 
-  // um simulado = os registros do mesmo dia
+  // um simulado = os registros do mesmo dia, inclusive os de disciplinas de fora do plano
   const mocks = [...new Set(logs.filter((l) => l.routine === 'simulado').map((l) => l.date))].slice(0, 6).map((d) => {
-    const ls = logs.filter((l) => l.routine === 'simulado' && l.date === d)
+    const ls = live(data.logs).filter((l) => l.routine === 'simulado' && l.date === d)
     return { d, t: totals(ls), note: ls[0].note }
   })
 
