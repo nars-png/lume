@@ -2,11 +2,11 @@
 // Arquivo puro (sem React nem store): também é usado pelo robô das notificações.
 //
 // Ordem do dia: caderno de erros / simulado (nos dias escolhidos) → questões da teoria de ontem →
-// revisões, das mais cobradas para as menos → conteúdo novo com o tempo que sobrar.
+// revisões, das mais cobradas para as menos → metas atrasadas remarcadas → conteúdo novo com o tempo que sobrar.
 // Nada muda de data sozinho: o que não cabe continua pendente e volta a disputar lugar amanhã.
 import type { Data, ErrorCause, Goal, ID, Plan, Review, Routine, Settings, StudyLog, StudyType } from '../types'
 import { addDays, parseISO } from './date'
-import { rulesOf } from './goals'
+import { byPriority, isStudyDay, rulesOf } from './goals'
 import { paretoTiers } from './relevance'
 
 export const DEFAULT_ROUTINE: Routine = {
@@ -148,6 +148,58 @@ export interface DayPlan {
   later: { reviews: Review[]; goals: Goal[] }
 }
 
+/** minutos já gastos hoje; marcado como feito sem registro também gastou tempo */
+function usedOn(data: Data, t: string, logs: StudyLog[], rt: Routine): number {
+  const todays = logs.filter((l) => l.date === t)
+  const loggedReviews = new Set(todays.map((l) => l.reviewId))
+  const loggedGoals = new Set(todays.map((l) => l.goalId))
+  const ticked =
+    Object.values(data.reviews ?? {}).filter((r) => !r.deleted && r.status === 'feita' && r.doneAt === t && r.dueDate <= t && !loggedReviews.has(r.id)).reduce((a, r) => a + reviewMinutes(r, rt), 0) +
+    Object.values(data.goals ?? {}).filter((g) => !g.deleted && g.done && g.doneAt === t && !loggedGoals.has(g.id)).reduce((a, g) => a + g.minutes, 0)
+  return todays.reduce((a, l) => a + l.minutes, 0) + ticked
+}
+
+/** caderno de erros e simulado marcados para o dia `d` */
+function specialsOn(d: string, logs: StudyLog[], rt: Routine, hasErrors: boolean): DayPlan['special'] {
+  const dow = parseISO(d).getDay()
+  const out: DayPlan['special'] = []
+  // simulado feito em outro dia da semana dispensa o do dia marcado
+  if (rt.mockDay === dow && !logs.some((l) => l.routine === 'simulado' && l.date > addDays(d, -6) && l.date <= d)) out.push({ kind: 'simulado', minutes: rt.mockMin })
+  const errorsLeft = rt.errorsMin - logs.filter((l) => l.routine === 'erros' && l.date === d).reduce((a, l) => a + l.minutes, 0)
+  if (rt.errorsDay === dow && hasErrors && errorsLeft > 0) out.push({ kind: 'erros', minutes: errorsLeft })
+  return out
+}
+
+/**
+ * Tempo livre para metas em cada dia a partir de `t`: o limite do dia menos o caderno de erros, o simulado,
+ * o que já foi estudado hoje e as revisões pendentes. Revisão que não cabe no dia (ou cai na folga)
+ * ocupa o próximo dia de estudo. `reviews` = todas as pendentes, atrasadas e futuras.
+ */
+export function freeTime(data: Data, t: string, input: { reviews: Review[]; logs: StudyLog[]; errorCount: number }): (date: string) => number {
+  const rt = routineOf(data.settings)
+  const { capacity, restDays } = rulesOf(data.settings)
+  const logs = input.logs.filter((l) => !l.deleted)
+  const due = new Map<string, number>()
+  for (const r of input.reviews) {
+    if (r.deleted || r.status !== 'pendente') continue
+    const d = r.dueDate < t ? t : r.dueDate
+    due.set(d, (due.get(d) ?? 0) + reviewMinutes(r, rt))
+  }
+  const free = new Map<string, number>()
+  let next = t
+  let backlog = 0
+  return (date) => {
+    for (; next <= date; next = addDays(next, 1)) {
+      const special = specialsOn(next, logs, rt, next > t || input.errorCount > 0).reduce((a, s) => a + s.minutes, 0)
+      const time = isStudyDay(next, restDays) ? Math.max(0, capacity - special - (next === t ? usedOn(data, t, logs, rt) : 0)) : 0
+      const load = backlog + (due.get(next) ?? 0)
+      free.set(next, Math.max(0, time - load))
+      backlog = Math.max(0, load - time)
+    }
+    return free.get(date) ?? 0
+  }
+}
+
 /** menor pedaço de meta que vale a pena começar */
 const MIN_PART = 30
 
@@ -159,22 +211,8 @@ export function planDay(data: Data, t: string, input: { goals: Goal[]; reviews: 
   const rt = routineOf(data.settings)
   const limit = rulesOf(data.settings).capacity
   const logs = input.logs.filter((l) => !l.deleted)
-  const todays = logs.filter((l) => l.date === t)
-  const loggedReviews = new Set(todays.map((l) => l.reviewId))
-  const loggedGoals = new Set(todays.map((l) => l.goalId))
-  // marcado como feito sem registro também gastou tempo
-  const ticked =
-    Object.values(data.reviews ?? {}).filter((r) => !r.deleted && r.status === 'feita' && r.doneAt === t && r.dueDate <= t && !loggedReviews.has(r.id)).reduce((a, r) => a + reviewMinutes(r, rt), 0) +
-    Object.values(data.goals ?? {}).filter((g) => !g.deleted && g.done && g.doneAt === t && !loggedGoals.has(g.id)).reduce((a, g) => a + g.minutes, 0)
-  const used = todays.reduce((a, l) => a + l.minutes, 0) + ticked
-
-  const dow = parseISO(t).getDay()
-  const special: DayPlan['special'] = []
-  const doneMin = (k: 'erros' | 'simulado', since: string) => logs.filter((l) => l.routine === k && l.date >= since && l.date <= t).reduce((a, l) => a + l.minutes, 0)
-  // simulado feito em outro dia da semana dispensa o do dia marcado
-  if (rt.mockDay === dow && !logs.some((l) => l.routine === 'simulado' && l.date > addDays(t, -6) && l.date <= t)) special.push({ kind: 'simulado', minutes: rt.mockMin })
-  const errorsLeft = rt.errorsMin - doneMin('erros', t)
-  if (rt.errorsDay === dow && input.errorCount > 0 && errorsLeft > 0) special.push({ kind: 'erros', minutes: errorsLeft })
+  const used = usedOn(data, t, logs, rt)
+  const special = specialsOn(t, logs, rt, input.errorCount > 0)
 
   const prio = topicPriority(data, input.plan, t)
   const rank = new Map(input.reviews.map((r) => [r.id, prio(r.topicId)]))
@@ -184,7 +222,7 @@ export function planDay(data: Data, t: string, input: { goals: Goal[]; reviews: 
       rank.get(b.id)! - rank.get(a.id)! ||
       (a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : a.intervalDays - b.intervalDays)
   )
-  const goals = input.goals.filter((g) => !g.done && !g.deleted).sort((a, b) => a.order - b.order)
+  const goals = input.goals.filter((g) => !g.done && !g.deleted).sort((a, b) => byPriority(a, b) || a.order - b.order)
   const specialMin = special.reduce((a, s) => a + s.minutes, 0)
   if (!rt.fitDay)
     return { limit, used, planned: specialMin + reviews.reduce((a, r) => a + reviewMinutes(r, rt), 0) + goals.reduce((a, g) => a + g.minutes, 0), special, reviews, goals: goals.map((goal) => ({ goal })), later: { reviews: [], goals: [] } }

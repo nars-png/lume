@@ -347,7 +347,7 @@ export const useStore = create<Store>()(
           for (const [id, c] of Object.entries(ch)) {
             const g = goals[id]
             if (!g) continue
-            prev[id] = { date: g.date, order: g.order }
+            prev[id] = { date: g.date, order: g.order, lateFrom: g.lateFrom }
             next[id] = { ...g, ...c, updatedAt: now() }
           }
           setState({ goals: next })
@@ -366,7 +366,7 @@ export const useStore = create<Store>()(
           setState((s) => {
             const goals = { ...s.goals }
             for (const gid of new Set([...Object.keys(r.changes), ...r.reopen])) {
-              goals[gid] = { ...goals[gid], ...r.changes[gid], ...(reopen.has(gid) ? { done: false, doneAt: undefined } : {}), updatedAt: now() }
+              goals[gid] = { ...goals[gid], ...r.changes[gid], ...(reopen.has(gid) ? { done: false, doneAt: undefined, lateFrom: undefined } : {}), updatedAt: now() }
             }
             return { goals }
           })

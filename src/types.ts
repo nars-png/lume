@@ -152,6 +152,8 @@ export interface Goal extends Base {
   planId?: ID
   done?: boolean
   doneAt?: string
+  /** dia original da meta que atrasou e foi remarcada: passa na frente do conteúdo novo */
+  lateFrom?: string
 }
 
 export type Court = 'stf' | 'stj'
