@@ -75,7 +75,7 @@ export function RoutineModal({ onClose }: { onClose: () => void }) {
         {day('Dia do simulado', rt.mockDay, (n) => upd({ mockDay: n }))}
         {min('Tempo do simulado (min)', rt.mockMin, (n) => upd({ mockMin: n }))}
       </div>
-      <div className="xs muted">A ordem do dia é: caderno de erros ou simulado, questões da teoria de ontem, revisões (as mais cobradas e as com acerto baixo primeiro) e, com o tempo que sobrar, conteúdo novo. O que não couber fica em “Fica para depois”, sem perder nada. O limite do dia é o mesmo usado para remarcar metas.</div>
+      <div className="xs muted">A ordem do dia é: caderno de erros ou simulado, questões da teoria de ontem, revisões (as mais cobradas e as com acerto baixo primeiro), metas atrasadas que foram remarcadas e, com o tempo que sobrar, conteúdo novo. O que não couber fica em “Fica para depois”, sem perder nada. O limite do dia é o mesmo usado para remarcar metas.</div>
     </Modal>
   )
 }

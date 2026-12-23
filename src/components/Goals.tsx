@@ -6,10 +6,10 @@ import { Modal } from './ui'
 import { Icon } from './Icon'
 import { TopicSelect } from './TopicSelect'
 import { addDays, fmtDate, fmtMin, today, weekday, WEEKDAYS } from '../lib/date'
-import { byDateOrder, isPending, isStudyDay, nextStudyDay, pushSchedule, reschedule, rulesOf, studyDayFrom, type Changes } from '../lib/goals'
+import { byDateOrder, isPending, isStudyDay, nextStudyDay, pushSchedule, reschedule, rulesOf, studyDayFrom, type Changes, type GoalRules } from '../lib/goals'
 import type { Data, Goal, GoalKind, StudyType } from '../types'
 import { effectiveReviews, reviewsInScope, scopedLogs, type Scope } from '../lib/stats'
-import { pendingErrors, planDay, reviewMinutes, routineOf, topicPriority } from '../lib/routine'
+import { freeTime, pendingErrors, planDay, reviewMinutes, routineOf, topicPriority } from '../lib/routine'
 import { MockForm } from './MockForm'
 import { ReviewItem } from '../pages/Reviews'
 import { overdueGoals } from '../lib/goals'
@@ -30,6 +30,12 @@ const STUDY_TYPE: Record<GoalKind, StudyType> = { estudo: 'teoria', questoes: 'q
 /** metas do escopo atual: sem plano, ou do plano ativo (sem as pendentes de planos parados ou encerrados) */
 export function goalsInScope(data: Data, scope: Scope): Goal[] {
   return live(data.goals).filter((g) => goalVisible(data, g)).filter((g) => !scope.plan || !g.planId || g.planId === scope.plan.id)
+}
+
+/** regras da remarcação com o tempo livre de cada dia, já descontadas as revisões do escopo */
+function rescheduleRules(data: Data, scope: Scope, t: string): GoalRules {
+  const errorCount = pendingErrors(scopedLogs(data, scope), t, () => 0).length
+  return { ...rulesOf(data.settings), today: t, free: freeTime(data, t, { reviews: effectiveReviews(reviewsInScope(data, scope), t), logs: live(data.logs), errorCount }) }
 }
 
 export function goalLabel(data: Data, g: Goal): string {
@@ -54,6 +60,7 @@ export function GoalItem({ g, onEdit, part, onSplit }: { g: Goal; onEdit?: (g: G
           <span className="tag" style={{ color: KIND[g.kind].color }}>{KIND[g.kind].l} · {fmtMin(g.minutes)}</span>
           {g.done && <span className="tag ok">Cumprida</span>}
           {late && <span className="tag bad">Atrasada · {fmtDate(g.date)}</span>}
+          {!late && !g.done && g.lateFrom && <span className="tag warn">Remarcada · era de {fmtDate(g.lateFrom)}</span>}
         </div>
         <div className="small" style={{ fontWeight: 600, marginTop: 4 }}>{g.title || subj?.name || KIND[g.kind].l}</div>
         {g.title && subj && <div className="xs muted">{subj.name}</div>}
@@ -92,12 +99,21 @@ export function GoalForm({ goal, date, onClose }: { goal?: Goal; date: string; o
   const [note, setNote] = useState(goal?.note ?? '')
   const minutes = (parseInt(h) || 0) * 60 + (parseInt(m) || 0)
   const valid = minutes > 0 && (!!subjectId || !!title.trim())
+  const notify = useUI((s) => s.notify)
+  const t = today()
+  // mudar a data de uma meta atrasada também é remarcar: segue a mesma prioridade
+  const late = !!goal && isPending(goal) && goal.date < t && d >= t
 
   function save() {
     if (!valid) return
     const sameDay = live(data.goals).filter((x) => x.date === d && x.id !== goal?.id)
-    const order = goal && goal.date === d ? goal.order : sameDay.reduce((mx, x) => Math.max(mx, x.order + 1), 0)
-    st.saveGoal({ ...goal, id: goal?.id, date: d, order, kind, subjectId, topicId, title: title.trim(), minutes, note, planId: goal ? goal.planId : scope.plan?.id, done: goal?.done, doneAt: goal?.doneAt })
+    const order = goal && (late || goal.date === d) ? goal.order : sameDay.reduce((mx, x) => Math.max(mx, x.order + 1), 0)
+    const id = st.saveGoal({ ...goal, id: goal?.id, date: late ? goal.date : d, order, kind, subjectId, topicId, title: title.trim(), minutes, note, planId: goal ? goal.planId : scope.plan?.id, done: goal?.done, doneAt: goal?.doneAt })
+    if (late) {
+      const fresh = { ...data, goals: useStore.getState().goals }
+      st.applyGoalChanges(reschedule(goalsInScope(fresh, scope), [id], d, rescheduleRules(fresh, scope, t)))
+      notify(`Meta remarcada para ${fmtDate(useStore.getState().goals[id].date)}, na frente do conteúdo novo.`)
+    }
     onClose()
   }
 
@@ -146,8 +162,8 @@ export function GoalForm({ goal, date, onClose }: { goal?: Goal; date: string; o
 export function RescheduleModal({ date, initial, onClose, onDone }: { date: string; initial: Goal[]; onClose: () => void; onDone: (prev: Changes, msg: string) => void }) {
   const { data, scope } = useScope()
   const st = useStore()
-  const rules = rulesOf(data.settings)
   const t = today()
+  const rules = useMemo(() => rescheduleRules(data, scope, t), [data, scope, t])
   const all = useMemo(() => goalsInScope(data, scope), [data, scope])
   const options = initial.filter(isPending).sort(byDateOrder)
   const [sel, setSel] = useState<Set<string>>(() => new Set(options.map((g) => g.id)))
@@ -160,10 +176,24 @@ export function RescheduleModal({ date, initial, onClose, onDone }: { date: stri
   const changes = useMemo(() => {
     if (mode === 'push') return pushSchedule(all, date, parseInt(days) || 0, rules)
     return reschedule(all, [...sel], mode === 'next' ? next : target, rules)
-  }, [all, sel, mode, target, days, next, date, rules.capacity, rules.restDays.join()])
+  }, [all, sel, mode, target, days, next, date, rules])
   const ids = Object.keys(changes)
   const movedOthers = ids.filter((id) => !sel.has(id) && data.goals[id]?.date !== changes[id].date).length
+  const dayOf = (id: string) => changes[id]?.date ?? data.goals[id]?.date ?? ''
   const lastDay = ids.reduce((mx, id) => (changes[id].date > mx ? changes[id].date : mx), '')
+  const landed = [...sel].map(dayOf).filter((d) => d >= t).sort()
+  const lateSel = options.some((g) => sel.has(g.id) && g.date < t)
+  // último dia com meta pendente, antes e depois
+  const pend = all.filter(isPending)
+  const endBefore = pend.reduce((mx, g) => (g.date > mx ? g.date : mx), '')
+  const endAfter = pend.reduce((mx, g) => (dayOf(g.id) > mx ? dayOf(g.id) : mx), '')
+  const summary = () => {
+    const [a, b] = [landed[0], landed[landed.length - 1]]
+    const where = a === b ? `As metas escolhidas ficam em ${fmtDate(a, true)}` : `As metas escolhidas ficam entre ${fmtDate(a)} e ${fmtDate(b, true)}`
+    const others = movedOthers ? ` ${movedOthers} ${movedOthers === 1 ? 'outra meta muda' : 'outras metas mudam'} de dia para respeitar o limite de ${fmtMin(rules.capacity)}.` : ' Nenhuma outra meta muda de dia.'
+    const end = endAfter > endBefore ? ` O cronograma passa a terminar em ${fmtDate(endAfter, true)} (antes, ${fmtDate(endBefore, true)}).` : ''
+    return `${where}, depois das revisões${lateSel ? ' e na frente do conteúdo novo' : ''}.${others}${end}`
+  }
 
   function apply() {
     const prev = st.applyGoalChanges(changes)
@@ -204,7 +234,7 @@ export function RescheduleModal({ date, initial, onClose, onDone }: { date: stri
           {mode === 'date' ? (
             <label className="field"><span>Nova data</span><input className="in" type="date" min={t} value={target} onChange={(e) => e.target.value && setTarget(e.target.value)} /></label>
           ) : (
-            <div className="small">As metas vão para <b>{weekday(next)}, {fmtDate(next)}</b>.</div>
+            <div className="small">As metas entram a partir de <b>{weekday(next)}, {fmtDate(next)}</b>, conforme o tempo livre de cada dia.</div>
           )}
           {mode === 'date' && !isStudyDay(target, rules.restDays) && <div className="xs muted">{weekday(target)} é dia de folga: as metas vão para {fmtDate(studyDayFrom(target, rules.restDays))}.</div>}
           <div>
@@ -232,9 +262,7 @@ export function RescheduleModal({ date, initial, onClose, onDone }: { date: stri
             ? 'Escolha as metas e o destino.'
             : mode === 'push'
               ? `${ids.length} metas mudam de data. A última passa a ser em ${fmtDate(lastDay, true)}.`
-              : movedOthers
-                ? `Para não passar de ${fmtMin(rules.capacity)} por dia, ${movedOthers} ${movedOthers === 1 ? 'meta seguinte também anda' : 'metas seguintes também andam'}. A última remarcada fica em ${fmtDate(lastDay, true)}.`
-                : 'Cabe no dia escolhido sem empurrar outras metas.'}
+              : summary()}
         </span>
       </div>
     </Modal>
@@ -264,14 +292,14 @@ export function GoalRoutine() {
           )
         })}
       </div>
-      <div className="xs muted">Ao remarcar, as metas que não couberem no limite passam para o próximo dia de estudo, pulando as folgas.</div>
+      <div className="xs muted">Ao remarcar, cada dia é preenchido nesta ordem: revisões, metas atrasadas remarcadas e conteúdo novo. O que não couber no limite passa para o próximo dia de estudo, pulando as folgas.</div>
     </div>
   )
 }
 
 /**
  * Bloco "Hoje": o que cabe no limite do dia, na ordem do Ritmo do estudo (src/lib/routine.ts):
- * caderno de erros/simulado, questões da teoria de ontem, revisões e conteúdo novo.
+ * caderno de erros/simulado, questões da teoria de ontem, revisões, metas atrasadas remarcadas e conteúdo novo.
  * O que não cabe aparece em "Fica para depois", ainda pendente. Usado no Início e no Ciclo.
  */
 export function TodayPanel() {
@@ -304,7 +332,7 @@ export function TodayPanel() {
   function split(g: Goal, part: number) {
     st.saveGoal({ ...g, minutes: part })
     const rest = st.saveGoal({ ...g, id: undefined, minutes: g.minutes - part })
-    const rules = rulesOf(data.settings)
+    const rules = rescheduleRules(data, scope, t)
     st.applyGoalChanges(reschedule(goalsInScope({ ...data, goals: useStore.getState().goals }, scope), [rest], nextStudyDay(t, rules.restDays), rules))
     notify(`${fmtMin(g.minutes - part)} ficaram para ${fmtDate(useStore.getState().goals[rest].date)}.`)
   }

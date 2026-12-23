@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Data, Goal, Plan, Review, StudyLog } from '../types'
 import { emptyData, live, useStore } from '../store'
-import { causeSummary, pendingErrors, planDay, topicPriority } from './routine'
+import { causeSummary, freeTime, pendingErrors, planDay, topicPriority } from './routine'
 import { morningMessage } from './notify'
 
 const TUE = '2026-12-22'
@@ -62,6 +62,24 @@ describe('dia que cabe no tempo', () => {
   it('a notificação da manhã segue o mesmo limite', () => {
     const reviews = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`r${i}`, rev(`r${i}`)]))
     expect(morningMessage(base({ reviews }), TUE)!.title).toBe('Hoje: 6 revisões')
+  })
+})
+
+describe('tempo livre para metas', () => {
+  const free = (d: Data, reviews: Review[], logs: StudyLog[] = []) => freeTime(d, TUE, { reviews, logs, errorCount: 0 })
+  it('desconta revisões atrasadas e marcadas; as que não cabem passam para o dia seguinte', () => {
+    const late = Array.from({ length: 7 }, (_, i) => rev('l' + i, { dueDate: '2026-12-20' }))
+    const f = free(base(), [...late, rev('q', { dueDate: '2026-12-24' }), rev('feita', { dueDate: '2026-12-24', status: 'feita' })])
+    expect([f(TUE), f('2026-12-23'), f('2026-12-24')]).toEqual([0, 150, 150])
+  })
+  it('desconta o já estudado hoje, o caderno de erros e o simulado; revisão da folga vai para o próximo dia', () => {
+    const d = base({ settings: { ...emptyData().settings, restDays: [5] } })
+    const f = free(d, [rev('sexta', { dueDate: '2026-12-25' })], [log('l', { minutes: 100 })])
+    expect([f(TUE), f('2026-12-23'), f('2026-12-25'), f(SAT), f(SUN)]).toEqual([80, 180, 0, 90, 60])
+  })
+  it('no dia, a atrasada remarcada vem antes do conteúdo novo', () => {
+    const day = run(base(), TUE, { goals: [goal('novo'), goal('atrasada', { order: 1, lateFrom: '2026-12-20' }), goal('rev', { order: 2, kind: 'revisao' })] })
+    expect(day.goals.map((x) => x.goal.id)).toEqual(['rev', 'atrasada', 'novo'])
   })
 })
 

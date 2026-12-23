@@ -8,6 +8,10 @@ export interface GoalRules {
   capacity: number
   /** dias da semana sem estudo, 0 = domingo */
   restDays: number[]
+  /** hoje: metas de antes disso são atrasadas e ganham prioridade ao serem remarcadas */
+  today?: string
+  /** minutos livres para metas no dia, já descontadas as revisões (ver freeTime em routine.ts); sem isso vale `capacity` */
+  free?: (date: string) => number
 }
 
 export function rulesOf(s: Settings): GoalRules {
@@ -37,20 +41,37 @@ export const byDateOrder = (a: Goal, b: Goal) => (a.date < b.date ? -1 : a.date 
 
 export const isPending = (g: Goal) => !g.deleted && !g.done
 
-export type Change = { date: string; order: number }
+/**
+ * Escada de prioridade das metas, pedida pela Ariana: revisão (0) > conteúdo atrasado e remarcado (1) >
+ * conteúdo novo ou adiado (2). As revisões espaçadas vêm antes de todas, descontadas do tempo do dia.
+ */
+export const goalTier = (g: Goal) => (g.kind === 'revisao' ? 0 : g.lateFrom ? 1 : 2)
+
+/** pela escada; entre as atrasadas, a mais antiga primeiro. O resto fica na ordem em que estava. */
+export const byPriority = (a: Goal, b: Goal) => {
+  const t = goalTier(a) - goalTier(b)
+  if (t || goalTier(a) !== 1 || a.lateFrom === b.lateFrom) return t
+  return a.lateFrom! < b.lateFrom! ? -1 : 1
+}
+
+export type Change = { date: string; order: number; lateFrom?: string }
 export type Changes = Record<ID, Change>
 
 /**
  * Remarca as metas `movedIds` para `target` (ou o próximo dia de estudo a partir dele).
- * As metas remarcadas entram no começo do dia; o que não couber no limite diário
- * passa para o próximo dia de estudo, e assim por diante, até sobrar folga.
- * Assim nenhum dia fica com mais metas do que antes (ou do que o limite), sem sobreposição.
- * Metas cumpridas não se movem. Devolve só as metas que mudaram de data ou posição.
+ * Cada dia é preenchido pela escada de prioridade (goalTier) até acabar o tempo livre dele; o que não
+ * couber passa para o próximo dia de estudo, e assim por diante, até sobrar folga.
+ * Uma meta atrasada guarda o dia original em `lateFrom` e continua na frente do conteúdo novo
+ * mesmo que seja remarcada de novo. Metas cumpridas não se movem.
+ * Devolve só as metas que mudaram de data ou posição.
  */
 export function reschedule(goals: Goal[], movedIds: ID[], target: string, rules: GoalRules): Changes {
   const moved = new Set(movedIds)
   const pending = goals.filter(isPending)
-  let carry = pending.filter((g) => moved.has(g.id)).sort(byDateOrder)
+  let carry = pending
+    .filter((g) => moved.has(g.id))
+    .sort(byDateOrder)
+    .map((g) => (rules.today && g.date < rules.today && !g.lateFrom ? { ...g, lateFrom: g.date } : g))
   if (!carry.length) return {}
   const byDay = new Map<string, Goal[]>()
   for (const g of pending) {
@@ -63,20 +84,21 @@ export function reschedule(goals: Goal[], movedIds: ID[], target: string, rules:
   let d = studyDayFrom(target, rules.restDays)
   for (let guard = 0; carry.length && guard < 5000; guard++) {
     const existing = (byDay.get(d) ?? []).sort((a, b) => a.order - b.order)
-    // um dia que já estava acima do limite mantém a carga que tinha
-    const cap = Math.max(rules.capacity, existing.reduce((s, g) => s + g.minutes, 0))
-    const queue = [...carry, ...existing]
+    const free = rules.free ? rules.free(d) : rules.capacity
+    const queue = [...carry, ...existing].sort(byPriority)
     const keep: Goal[] = []
     const over: Goal[] = []
     let used = 0
     for (const g of queue) {
-      if (!over.length && (!keep.length || used + g.minutes <= cap)) {
+      // meta maior que um dia inteiro nunca caberia: fica sozinha num dia com pelo menos metade do tempo livre
+      const oversize = !keep.length && g.minutes > rules.capacity && free >= rules.capacity / 2
+      if (!over.length && (used + g.minutes <= free || oversize)) {
         keep.push(g)
         used += g.minutes
       } else over.push(g)
     }
     keep.forEach((g, i) => {
-      if (g.date !== d || g.order !== i) out[g.id] = { date: d, order: i }
+      if (g.date !== d || g.order !== i) out[g.id] = { date: d, order: i, ...(g.lateFrom ? { lateFrom: g.lateFrom } : {}) }
     })
     carry = over
     const nd = nextStudyDay(d, rules.restDays)

@@ -73,6 +73,40 @@ describe('remarcar metas', () => {
     expect(out).toEqual({ '2026-12-12': ['antes'], '2026-12-15': ['A'], '2026-12-17': ['B'] })
   })
 
+  it('escada: revisão > atrasada remarcada > conteúdo novo', () => {
+    const r = { ...rules, today: '2026-12-15' }
+    const gs = [
+      g('2026-12-14', 90, { title: 'atrasada' }),
+      g('2026-12-15', 60, { title: 'novo 1' }), g('2026-12-15', 60, { title: 'novo 2', order: 1 }), g('2026-12-15', 60, { title: 'revisão', order: 2, kind: 'revisao' }),
+      g('2026-12-17', 90, { title: 'novo 3' }),
+    ]
+    const after = apply(gs, reschedule(gs, [gs[0].id], '2026-12-15', r))
+    expect(days(after)).toEqual({ '2026-12-15': ['revisão', 'atrasada'], '2026-12-17': ['novo 1', 'novo 2'], '2026-12-18': ['novo 3'] })
+    expect(after[0].lateFrom).toBe('2026-12-14')
+    expect(after.slice(1).every((x) => !x.lateFrom)).toBe(true)
+  })
+
+  it('conteúdo apenas adiado não passa na frente da atrasada já remarcada', () => {
+    const r = { ...rules, today: '2026-12-15' }
+    const gs = [g('2026-12-15', 60, { title: 'adiado' }), g('2026-12-17', 120, { title: 'atrasada', lateFrom: '2026-12-14' }), g('2026-12-17', 60, { title: 'novo', order: 1 })]
+    expect(days(apply(gs, reschedule(gs, [gs[0].id], '2026-12-17', r)))).toEqual({ '2026-12-17': ['atrasada', 'adiado'], '2026-12-18': ['novo'] })
+  })
+
+  it('a atrasada que atrasa de novo mantém o dia original e entra antes das mais recentes', () => {
+    const r = { ...rules, today: '2026-12-18' }
+    const gs = [g('2026-12-14', 60, { title: 'recente', date: '2026-12-15' }), g('2026-12-17', 60, { title: 'antiga', lateFrom: '2026-12-10' })]
+    const after = apply(gs, reschedule(gs, [gs[0].id, gs[1].id], '2026-12-18', r))
+    expect(days(after)).toEqual({ '2026-12-18': ['antiga', 'recente'] })
+    expect(after[1].lateFrom).toBe('2026-12-10')
+  })
+
+  it('respeita o tempo livre de cada dia, e um dia cheio de revisões não recebe metas', () => {
+    const free: Record<string, number> = { '2026-12-15': 0, '2026-12-17': 60 }
+    const r = { ...rules, today: '2026-12-15', free: (d: string) => free[d] ?? 180 }
+    const gs = [g('2026-12-14', 60, { title: 'A' }), g('2026-12-14', 240, { title: 'maior que o dia', order: 1 }), g('2026-12-15', 60, { title: 'novo' })]
+    expect(days(apply(gs, reschedule(gs, [gs[0].id, gs[1].id], '2026-12-15', r)))).toEqual({ '2026-12-17': ['A'], '2026-12-18': ['maior que o dia'], '2026-12-19': ['novo'] })
+  })
+
   it('lista as atrasadas', () => {
     const gs = [g('2026-12-10', 60), g('2026-12-11', 60, { done: true }), g('2026-12-19', 60)]
     expect(overdueGoals(gs, '2026-12-19').map((x) => x.id)).toEqual([gs[0].id])
