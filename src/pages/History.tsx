@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Modal } from '../components/ui'
+import { intervalsFor } from '../lib/route'
 import { useScope } from '../hooks'
 import { useStore, live } from '../store'
 import { useUI } from '../uiStore'
@@ -131,7 +132,8 @@ function HistoryRow({ l, subjectName, color, shared, pct }: { l: StudyLog; subje
 function ScheduleModal({ l, onClose }: { l: StudyLog; onClose: () => void }) {
   const { data } = useScope()
   const st = useStore()
-  const base = data.settings.reviewIntervals
+  const { scope } = useScope()
+  const [base] = useState(() => intervalsFor(data, l.topicId, scope.plan?.id ?? null, today()))
   const [sel, setSel] = useState<number[]>(base)
   const pending = live(data.reviews).filter((r) => r.topicId === l.topicId && r.status === 'pendente')
   const [replace, setReplace] = useState(pending.length > 0)

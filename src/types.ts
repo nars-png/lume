@@ -40,6 +40,39 @@ export interface PlanHold {
   until?: string
 }
 
+export type RouteKind = 'expressa' | 'tradicional' | 'personalizada'
+
+/** Como o cronograma do plano é montado (ver src/lib/route.ts) */
+export interface RouteConfig {
+  kind: RouteKind
+  order: 'relevancia' | 'edital'
+  /** os tópicos que somam esta % das questões são os prioritários */
+  cut: number
+  /** minutos de teoria de cada tópico prioritário e dos demais */
+  topMin: number
+  lowMin: number
+  /** revisões, em dias, dos prioritários e dos demais */
+  topIntervals: number[]
+  lowIntervals: number[]
+  /** disciplinas do 1º ciclo; as outras do plano ficam no 2º */
+  first: ID[]
+  /** disciplinas fora do cronograma */
+  skip: ID[]
+  /** tópicos que ela mandou antecipar ou deixar para o fim */
+  pins: Record<ID, 'top' | 'low'>
+}
+
+export interface PlanRoute extends RouteConfig {
+  /** marca as metas criadas por esta rota (Goal.route) */
+  id: ID
+  start: string
+  createdAt: string
+  /** metas do cronograma anterior, guardadas para desfazer */
+  replaced: ID[]
+  /** rota anterior, também para desfazer */
+  prev?: PlanRoute
+}
+
 export interface Plan extends Base {
   name: string
   org: string
@@ -59,6 +92,7 @@ export interface Plan extends Base {
   relevanceSource?: string
   /** 'pontos' = % da nota (provas com pesos diferentes, ex.: UFC); sem valor = % das questões */
   relevanceUnit?: 'pontos'
+  route?: PlanRoute
 }
 
 export type StudyType = 'teoria' | 'questoes' | 'revisao' | 'leitura' | 'videoaula'
@@ -154,6 +188,8 @@ export interface Goal extends Base {
   doneAt?: string
   /** dia original da meta que atrasou e foi remarcada: passa na frente do conteúdo novo */
   lateFrom?: string
+  /** rota que criou a meta */
+  route?: ID
 }
 
 export type Court = 'stf' | 'stj'
