@@ -6,6 +6,8 @@ import { Icon } from '../components/Icon'
 import { Bar, Modal, PctTag, Empty } from '../components/ui'
 import { editalProgress, scopeOf, scopedLogs, totals } from '../lib/stats'
 import { PlanStatusModal } from '../components/PlanStatus'
+import { RouteModal } from '../components/Route'
+import { ROUTE_LABEL } from '../lib/route'
 import { holdLabel, holdOf, resumeLabel } from '../lib/hold'
 import { fmtDate, fmtMin, today } from '../lib/date'
 import type { Plan } from '../types'
@@ -16,6 +18,7 @@ export default function Plans() {
   const go = useUI((s) => s.go)
   const [edit, setEdit] = useState<Partial<Plan> | null>(null)
   const [status, setStatus] = useState<Plan | null>(null)
+  const [route, setRoute] = useState<Plan | null>(null)
   const plans = live(data.plans).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))
   const active = plans.filter((p) => !p.archived)
   const archived = plans.filter((p) => p.archived)
@@ -46,6 +49,7 @@ export default function Plans() {
             </div>
             <div className="row wrap" style={{ gap: 6, marginTop: 6 }}>
             {hold && <div className="tag pri"><Icon name={hold.kind === 'parada' ? 'stop' : 'pause'} size={12} /> {holdLabel(hold)}</div>}
+            {p.route && !p.archived && <div className="tag pri"><Icon name="flame" size={12} /> Rota {ROUTE_LABEL[p.route.kind]}</div>}
             {p.archived && p.endedAt && <div className="tag">Encerrado em {fmtDate(p.endedAt, true)}</div>}
             {sh > 0 && <div className="tag warn"><Icon name="link" size={12} /> {sh} tópicos em comum com outros planos</div>}
             </div>
@@ -66,8 +70,11 @@ export default function Plans() {
             <div className="label">Desempenho</div>
             <PctTag pct={tt.pct} />
           </div>
+          <div className="row">
+          {!p.archived && <button className="btn sm" disabled={!p.subjects.length} onClick={(e) => { e.stopPropagation(); setRoute(p) }}><Icon name="flame" size={14} /> Rota</button>}
           <button className="btn sm" onClick={(e) => { e.stopPropagation(); setStatus(p) }}><Icon name={hold || p.archived ? 'play' : 'pause'} size={14} /> {p.archived ? 'Reabrir' : hold ? resumeLabel(hold) : 'Pausar'}</button>
           <button className="btn icon ghost" onClick={(e) => { e.stopPropagation(); setEdit(p) }} aria-label="Editar plano"><Icon name="edit" /></button>
+          </div>
         </div>
       </div>
     )
@@ -93,6 +100,7 @@ export default function Plans() {
           {archived.map(card)}
         </>
       )}
+      {route && <RouteModal plan={route} onClose={() => setRoute(null)} />}
       {status && <PlanStatusModal plan={status} onClose={() => setStatus(null)} />}
       {edit && <PlanModal plan={edit} onClose={() => setEdit(null)} />}
     </div>

@@ -1,12 +1,13 @@
 import { create } from 'zustand'
 import { applyMove, type Move } from './lib/move'
 import { persist } from 'zustand/middleware'
-import type { CalEvent, Collection, Cycle, Data, Goal, ID, Plan, PlanHold, Review, Settings, StudyLog, Subject, Topic } from './types'
+import type { CalEvent, Collection, Cycle, Data, Goal, ID, Plan, PlanHold, Review, RouteConfig, Settings, StudyLog, Subject, Topic } from './types'
 import type { Changes } from './lib/goals'
 import { restartCycle, resumePreview, type ResumeOptions } from './lib/hold'
 import { COLLECTIONS } from './types'
 import { addDays, today } from './lib/date'
 import { isTheory, routineOf } from './lib/routine'
+import { canUndoRoute, intervalsFor, replaceableGoals, routeGoals, routePreview } from './lib/route'
 import { isBulletinReading, parseBulletinId } from './lib/bulletins'
 import { normPalette, type PaletteId } from './themes'
 import { DEFAULT_SOUNDS, type SoundSettings } from './lib/sounds'
@@ -135,6 +136,10 @@ interface Actions {
   holdPlan(id: ID, kind: PlanHold['kind']): void
   /** volta no dia escolhido (hoje ou no futuro) e leva o cronograma para lá; `kind` = como fica até o dia chegar */
   resumePlan(id: ID, o: ResumeOptions & { kind: PlanHold['kind']; uncheckTopics?: boolean }): void
+  /** troca as metas pendentes do cronograma do plano pelas da rota; as cumpridas e as criadas à mão ficam */
+  applyRoute(id: ID, cfg: RouteConfig, start: string): void
+  /** volta ao cronograma anterior à rota */
+  undoRoute(id: ID): void
   endPlan(id: ID): void
   /** apaga metas pendentes e ciclo; com `whole`, também o plano. Estudos, revisões e tópicos ficam. */
   erasePlan(id: ID, whole: boolean): void
@@ -297,7 +302,7 @@ export const useStore = create<Store>()(
           return id
         },
         scheduleReviews(topicId, subjectId, fromDate, intervals) {
-          for (const d of intervals ?? get().settings.reviewIntervals) {
+          for (const d of intervals ?? intervalsFor(getData(), topicId, null, today())) {
             put('reviews', { id: uid(), updatedAt: now(), topicId, subjectId, intervalDays: d, sourceDate: fromDate, dueDate: addDays(fromDate, d), status: 'pendente' })
           }
         },
@@ -376,6 +381,35 @@ export const useStore = create<Store>()(
           }
           put('plans', { ...p, archived: false, endedAt: undefined, hold: o.date > t ? { kind, since: p.hold?.since ?? t, until: o.date } : undefined })
         },
+        applyRoute(id, cfg, start) {
+          const data = getData()
+          const p = data.plans[id]
+          if (!p) return
+          const routeId = uid()
+          const ts = now()
+          const old = replaceableGoals(data, id)
+          const goals = { ...data.goals }
+          old.forEach((g) => (goals[g.id] = { ...g, deleted: true, updatedAt: ts }))
+          for (const g of routeGoals(data, p, cfg, routePreview(data, p, cfg, start, today()), routeId)) {
+            const gid = uid()
+            goals[gid] = { ...g, id: gid, updatedAt: ts }
+          }
+          setState({ goals })
+          const prev = p.route ? { ...p.route, prev: undefined } : undefined
+          put('plans', { ...p, route: { ...cfg, id: routeId, start, createdAt: today(), replaced: old.map((g) => g.id), prev } })
+        },
+        undoRoute(id) {
+          const data = getData()
+          const p = data.plans[id]
+          if (!p?.route || !canUndoRoute(data, p)) return
+          const { id: routeId, replaced, prev } = p.route
+          const ts = now()
+          const goals = { ...data.goals }
+          Object.values(goals).forEach((g) => g.route === routeId && !g.deleted && (goals[g.id] = { ...g, deleted: true, updatedAt: ts }))
+          replaced.forEach((gid) => goals[gid] && (goals[gid] = { ...goals[gid], deleted: false, updatedAt: ts }))
+          setState({ goals })
+          put('plans', { ...p, route: prev })
+        },
         endPlan(id) {
           const p = get().plans[id]
           if (p) put('plans', { ...p, archived: true, endedAt: today(), hold: undefined })
@@ -386,7 +420,7 @@ export const useStore = create<Store>()(
           setState({ goals: Object.fromEntries(Object.entries(s.goals).map(([gid, g]) => [gid, g.planId === id && !g.done && !g.deleted ? { ...g, deleted: true, updatedAt: now() } : g])) })
           live(s.cycles).filter((c) => c.planId === id).forEach((c) => s.remove('cycles', c.id))
           if (whole) s.remove('plans', id)
-          else if (s.plans[id]) put('plans', { ...s.plans[id], hold: undefined })
+          else if (s.plans[id]) put('plans', { ...s.plans[id], hold: undefined, route: undefined })
         },
         loadDemo() {
           import('./demo').then((m) => m.loadDemo())

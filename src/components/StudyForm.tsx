@@ -13,6 +13,7 @@ import { isTheory, routineOf, sumErrors } from '../lib/routine'
 import { bulletinGoalOf, bulletinName, isBulletinReading, parseBulletinId } from '../lib/bulletins'
 import { CausePicker } from './CausePicker'
 import { planSubjectOf } from '../lib/stats'
+import { intervalsFor } from '../lib/route'
 
 export const TYPES: { v: StudyType; l: string }[] = [
   { v: 'teoria', l: 'Teoria / aula' },
@@ -56,7 +57,13 @@ export function StudyForm() {
   const schedOn = sched ?? (reading ? bulletinGoalOf(data.settings).reviewOn : (!pendingRev.length && type !== 'revisao' && !pre.routine))
   const revCandidate = !pre.reviewId && type === 'revisao' ? pendingRev[0] : undefined
   const [markRev, setMarkRev] = useState(true)
-  const [ivs, setIvs] = useState<number[]>(() => (reading ? bulletinGoalOf(data.settings).reviewIntervals : data.settings.reviewIntervals))
+  // até ela mexer, os intervalos seguem o tópico escolhido (a rota do plano reduz os menos cobrados)
+  const [editedIvs, setIvs] = useState<number[] | null>(null)
+  const goalPlan = pre.goalId ? data.goals[pre.goalId]?.planId : undefined
+  const ivs = useMemo(
+    () => editedIvs ?? (reading ? bulletinGoalOf(data.settings).reviewIntervals : intervalsFor(data, topicId, goalPlan ?? scope.plan?.id ?? null, today())),
+    [editedIvs, reading, data, topicId, goalPlan, scope.plan]
+  )
   const [askQ, setAskQ] = useState(() => routineOf(data.settings).nextDayQuestions)
   const nextDay = !pre.id && !!topicId && isTheory(type)
   const [errors, setErrors] = useState<Partial<Record<ErrorCause, number>>>(pre.errors ?? {})
