@@ -5,8 +5,8 @@ import { useUI } from '../uiStore'
 import { Bar, Modal } from './ui'
 import { Icon } from './Icon'
 import { Picker } from './Picker'
-import { fmtDate, fmtMin, today } from '../lib/date'
-import { bulletinGoalOf, bulletinId, bulletinName, bulletinStreak, bulletinUrl, bulletinWeek, isBulletinReading, COURTS, COURT_LABEL, YEARS, type BulletinRef } from '../lib/bulletins'
+import { fmtDate, fmtMin, monthYear, startOfWeek, today } from '../lib/date'
+import { bulletinForecast, bulletinGoalOf, bulletinId, bulletinName, bulletinStreak, bulletinUrl, bulletinWeek, changePace, fixedPace, isBulletinReading, weekTarget, COURTS, COURT_LABEL, YEARS, type BulletinRef } from '../lib/bulletins'
 import { routineOf } from '../lib/routine'
 import type { BulletinGoal, Data } from '../types'
 
@@ -70,15 +70,92 @@ export function BulletinItem({ b, done }: { b: BulletinRef; done?: boolean }) {
   )
 }
 
+/** quantos informativos o cartão mostra no Início antes de "Mostrar mais" */
+const HOME_MAX = 2
+/** total por semana, metade de cada tribunal */
+const PACES = [2, 4, 6]
+/** ano que ela quer pôr em dia primeiro */
+const LAST_YEAR = YEARS[YEARS.length - 1]
+
+/** Botão da meta: total de informativos por semana, somando STF e STJ */
+export function PaceModal({ onClose }: { onClose: () => void }) {
+  const data = useData()
+  const update = useStore((s) => s.updateSettings)
+  const notify = useUI((s) => s.notify)
+  const t = today()
+  const g = bulletinGoalOf(data.settings)
+  const ws = startOfWeek(t)
+  const [n, setN] = useState({ stf: weekTarget(g, 'stf', ws), stj: weekTarget(g, 'stj', ws) })
+  const isPreset = (x: typeof n) => x.stf === x.stj && PACES.includes(x.stf + x.stj)
+  const [custom, setCustom] = useState(() => !isPreset(n))
+  const total = n.stf + n.stj
+  const settings = { ...data.settings, bulletins: fixedPace(g, n, t) }
+  const end = total > 0 ? bulletinForecast({ ...data, settings }, t, LAST_YEAR) : null
+  const raises = !!g.extraFrom && g.extraFrom > t && COURTS.some((c) => g.extra[c] > 0)
+  const save = () => {
+    update({ bulletins: settings.bulletins })
+    notify(`Meta: ${total} por semana (${n.stf} do STF e ${n.stj} do STJ).`)
+    onClose()
+  }
+  return (
+    <Modal
+      title="Quantos informativos por semana?"
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn ghost" onClick={onClose}>Cancelar</button>
+          <button className="btn primary" disabled={!total} onClick={save}><Icon name="check" /> Salvar</button>
+        </>
+      }
+    >
+      <div className="small muted">O número é o total da semana, somando STF e STJ.</div>
+      <div className="stack" style={{ gap: 8 }}>
+        {PACES.map((p) => (
+          <label key={p} className={'mode-card' + (!custom && total === p ? ' on' : '')}>
+            <input type="radio" name="pace" checked={!custom && total === p} onChange={() => { setCustom(false); setN({ stf: p / 2, stj: p / 2 }) }} />
+            <div className="grow"><b>{p} por semana</b><div className="small muted">{p / 2} do STF + {p / 2} do STJ</div></div>
+          </label>
+        ))}
+        <label className={'mode-card' + (custom ? ' on' : '')}>
+          <input type="radio" name="pace" checked={custom} onChange={() => setCustom(true)} />
+          <div className="grow"><b>Outra quantidade</b><div className="small muted">Você escolhe quantos de cada tribunal</div></div>
+        </label>
+      </div>
+      {custom && (
+        <div className="grid g2">
+          {COURTS.map((c) => (
+            <label key={c} className="field"><span>{COURT_LABEL[c]} por semana</span><input className="in" inputMode="numeric" value={n[c]} onFocus={(e) => e.target.select()} onChange={(e) => setN({ ...n, [c]: Math.min(20, parseInt(e.target.value.replace(/\D/g, '')) || 0) })} /></label>
+          ))}
+        </div>
+      )}
+      {total > 0 && (
+        <div className="shared-note">
+          <Icon name="calendar" size={16} />
+          <span>São cerca de <b>{fmtMin(total * g.minutes)}</b> por semana, a {fmtMin(g.minutes)} por informativo. {end ? <>As edições de {LAST_YEAR} em diante ficam em dia em <b>{monthYear(end)}</b>.</> : <>Nesse ritmo, as edições de {LAST_YEAR} em diante não ficam em dia.</>}</span>
+        </div>
+      )}
+      {raises && <div className="xs muted">Hoje a meta está programada para aumentar em {fmtDate(g.extraFrom!, true)}. Ao salvar aqui, ela fica fixa no número escolhido.</div>}
+    </Modal>
+  )
+}
+
 /** Meta da semana: no Início e no topo da página Informativos (`full`) */
 export function BulletinCard({ full }: { full?: boolean }) {
   const data = useData()
   const go = useUI((s) => s.go)
   const [open, setOpen] = useState(false)
+  const [pace, setPace] = useState(false)
+  const [all, setAll] = useState(false)
   const g = bulletinGoalOf(data.settings)
   const t = today()
   const { done, next, target } = bulletinWeek(data, t)
   const streak = bulletinStreak(data, t)
+  const week = COURTS.reduce((a, c) => a + weekTarget(g, c, startOfWeek(t)), 0)
+  // no Início, com metas maiores, só as duas próximas; o resto abre num toque
+  const short = !full && !all && next.length + done.length > HOME_MAX
+  const shown = short ? next.slice(0, HOME_MAX) : next
+  const shownDone = short ? done.slice(0, HOME_MAX - shown.length) : done
+  const hidden = next.length + done.length - shown.length - shownDone.length
   if (!g.on && !full) return null
   return (
     <div className="card">
@@ -86,15 +163,17 @@ export function BulletinCard({ full }: { full?: boolean }) {
         <span className="label">Informativos da semana{g.on && target > 0 && ` · ${done.length}/${target}`}</span>
         {full ? <button className="btn sm" onClick={() => setOpen(true)}><Icon name="edit" size={14} /> Ajustar</button> : <button className="btn sm ghost" onClick={() => go('informativos')}>Ver todos <Icon name="right" size={14} /></button>}
       </div>
+      <button className="btn sm" style={{ marginBottom: 12 }} onClick={() => setPace(true)}><Icon name="target" size={14} /> {g.on ? `Meta: ${week} por semana` : 'Escolher a meta'} <Icon name="down" size={14} /></button>
       {!g.on ? (
-        <div className="small muted">A meta semanal está desligada. Ligue em Ajustar para ela voltar ao Início.</div>
+        <div className="small muted">A meta semanal está desligada. Escolha uma quantidade para ela voltar ao Início.</div>
       ) : (
         <>
           {target > 0 && <Bar pct={(100 * done.length) / target} kind="accent" />}
           <div style={{ marginTop: 10 }}>
-            {next.map((b) => <BulletinItem key={bulletinId(b)} b={b} />)}
-            {done.map((b) => <BulletinItem key={bulletinId(b)} b={b} done />)}
+            {shown.map((b) => <BulletinItem key={bulletinId(b)} b={b} />)}
+            {shownDone.map((b) => <BulletinItem key={bulletinId(b)} b={b} done />)}
           </div>
+          {(hidden > 0 || all) && <button className="btn sm ghost" onClick={() => setAll(!all)}>{all ? 'Mostrar menos' : `Mostrar mais ${hidden}`}</button>}
           {(!next.length || streak > 1) && (
             <div className="small muted" style={{ marginTop: 8 }}>
               {!target ? 'Nenhuma edição para ler. Quando sair uma nova, avise na página Informativos.' : !next.length && 'Meta da semana cumprida.'}
@@ -103,6 +182,7 @@ export function BulletinCard({ full }: { full?: boolean }) {
           )}
         </>
       )}
+      {pace && <PaceModal onClose={() => setPace(false)} />}
       {open && <BulletinModal onClose={() => setOpen(false)} />}
     </div>
   )
@@ -119,6 +199,8 @@ export function BulletinModal({ onClose }: { onClose: () => void }) {
   const num = (label: string, v: number, set: (n: number) => void) => (
     <label className="field"><span>{label}</span><input className="in" inputMode="numeric" value={v} onFocus={(e) => e.target.select()} onChange={(e) => set(parseInt(e.target.value.replace(/\D/g, '')) || 0)} /></label>
   )
+  // a quantidade passa por changePace, que guarda a meta antiga para as semanas passadas
+  const { perWeek: _p, extraFrom: _f, extra: _e, past: _h, ...rest } = g
   const ok = g.minutes > 0 && revMin > 0 && intervals.length > 0 && COURTS.every((c) => g.latest[c] > 0)
   return (
     <Modal
@@ -127,7 +209,7 @@ export function BulletinModal({ onClose }: { onClose: () => void }) {
       footer={
         <>
           <button className="btn ghost" onClick={onClose}>Cancelar</button>
-          <button className="btn primary" disabled={!ok} onClick={() => { update({ bulletins: { ...g, reviewIntervals: intervals }, routine: { ...data.settings.routine, bulletinReviewMin: revMin } }); onClose() }}><Icon name="check" /> Salvar</button>
+          <button className="btn primary" disabled={!ok} onClick={() => { update({ bulletins: { ...changePace(bulletinGoalOf(data.settings), g, today()), ...rest, reviewIntervals: intervals }, routine: { ...data.settings.routine, bulletinReviewMin: revMin } }); onClose() }}><Icon name="check" /> Salvar</button>
         </>
       }
     >

@@ -3,7 +3,7 @@
 //
 // A leitura vai sempre da edição mais nova para a mais antiga. O app não consulta o site: a edição mais
 // recente fica em settings.bulletins.latest, e ela avisa no app quando sai uma nova.
-import type { Bulletin, BulletinGoal, Court, Data, ID, Settings, StudyLog } from '../types'
+import type { Bulletin, BulletinGoal, BulletinPace, Court, Data, ID, Settings, StudyLog } from '../types'
 import { addDays, startOfWeek } from './date'
 
 export const COURTS: Court[] = ['stf', 'stj']
@@ -62,8 +62,22 @@ export function unread(data: Data, court: Court, fromYear = bulletinGoalOf(data.
 
 /** quantas edições a semana pede (o extra vale a partir da semana que contém `extraFrom`) */
 export function weekTarget(g: BulletinGoal, court: Court, weekStart: string): number {
-  return g.perWeek[court] + (g.extraFrom && addDays(weekStart, 6) >= g.extraFrom ? g.extra[court] : 0)
+  const p = g.past?.find((x) => weekStart < x.until) ?? g
+  return p.perWeek[court] + (p.extraFrom && addDays(weekStart, 6) >= p.extraFrom ? p.extra[court] : 0)
 }
+
+/** muda a meta a partir desta semana; as semanas passadas continuam medidas pela meta que valia nelas */
+export function changePace(g: BulletinGoal, pace: BulletinPace, t: string): BulletinGoal {
+  const same = COURTS.every((c) => g.perWeek[c] === pace.perWeek[c] && g.extra[c] === pace.extra[c]) && g.extraFrom === pace.extraFrom
+  if (same) return g
+  const until = startOfWeek(t)
+  const past = g.past ?? []
+  const { perWeek, extraFrom, extra } = g
+  return { ...g, ...pace, past: past.at(-1)?.until === until ? past : [...past, { until, perWeek, extraFrom, extra }] }
+}
+
+/** meta escolhida no botão: o número vale como está, sem o aumento automático em data marcada */
+export const fixedPace = (g: BulletinGoal, perWeek: Record<Court, number>, t: string): BulletinGoal => ({ ...changePace(g, { perWeek, extraFrom: null, extra: g.extra }, t), on: true })
 
 export interface BulletinWeek {
   /** lidas nesta semana */

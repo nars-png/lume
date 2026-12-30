@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Bulletin, BulletinGoal, Data } from '../types'
 import { emptyData, live, mergeData, useStore } from '../store'
-import { bulletinForecast, bulletinId, bulletinStreak, bulletinWeek, parseBulletinId, unread } from './bulletins'
+import { bulletinForecast, bulletinGoalOf, fixedPace, bulletinId, bulletinStreak, bulletinWeek, parseBulletinId, unread } from './bulletins'
 import { morningMessage } from './notify'
 import { planDay, reviewMinutes, routineOf } from './routine'
 import { reviewsInScope, scopedLogs, scopeOf } from './stats'
@@ -41,6 +41,18 @@ describe('meta semanal de informativos', () => {
     const d = base([read('stf-1236', '2026-12-09'), read('stj-909', '2026-12-11'), read('stf-1237', '2026-12-16'), read('stj-910', '2026-12-18')])
     expect(bulletinStreak(d, WED)).toBe(2)
     expect(bulletinStreak(base([], { perWeek: { stf: 0, stj: 0 } }), WED)).toBe(0)
+  })
+
+  it('mudar a meta vale desta semana em diante e não apaga a sequência', () => {
+    const d = base([read('stf-1237', '2026-12-16'), read('stj-910', '2026-12-18')])
+    const g = fixedPace(bulletinGoalOf(d.settings), { stf: 3, stj: 3 }, WED)
+    const d2 = { ...d, settings: { ...d.settings, bulletins: g } }
+    expect(bulletinWeek(d2, WED).target).toBe(6)
+    expect(bulletinWeek(d2, '2027-03-03').target).toBe(6)
+    expect(bulletinStreak(d2, WED)).toBe(1)
+    // trocar de novo na mesma semana não vira uma meta passada
+    expect(fixedPace(g, { stf: 2, stj: 2 }, FRI).past).toHaveLength(1)
+    expect(fixedPace(g, { stf: 3, stj: 3 }, '2027-01-06')).toEqual(g)
   })
 
   it('previsão: 2026 antes de 2025; sem os atrasados não termina', () => {

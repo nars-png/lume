@@ -202,6 +202,13 @@ export interface Bulletin extends Base {
   readAt: string | null
 }
 
+/** quantas edições a semana pede */
+export interface BulletinPace {
+  perWeek: Record<Court, number>
+  extraFrom: string | null
+  extra: Record<Court, number>
+}
+
 /** Meta semanal de leitura dos informativos */
 export interface BulletinGoal {
   on: boolean
@@ -219,6 +226,8 @@ export interface BulletinGoal {
   fromYear: number
   /** edição mais recente publicada no site */
   latest: Record<Court, number>
+  /** metas anteriores, da mais antiga para a mais nova: cada uma vale para as semanas que começam antes de `until` */
+  past?: (BulletinPace & { until: string })[]
 }
 
 /** Aparelho (navegador) que recebe notificações. Cada aparelho é uma entrada separada,

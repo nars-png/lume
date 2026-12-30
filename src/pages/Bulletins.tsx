@@ -6,10 +6,8 @@ import { BulletinCard, UnreadModal, useRegisterReading } from '../components/Bul
 import { Icon } from '../components/Icon'
 import { Bar } from '../components/ui'
 import { bulletinForecast, bulletinGoalOf, bulletinId, bulletinName, bulletinUrl, COURTS, COURT_LABEL, unread, YEARS, YEAR_START } from '../lib/bulletins'
-import { fmtDate, MONTHS, parseISO, today } from '../lib/date'
+import { fmtDate, monthYear, today } from '../lib/date'
 import type { Court } from '../types'
-
-const monthYear = (d: string) => `${MONTHS[parseISO(d).getMonth()]} de ${parseISO(d).getFullYear()}`
 
 export default function Bulletins() {
   const data = useData()

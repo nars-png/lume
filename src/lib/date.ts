@@ -30,6 +30,8 @@ export function fmtDate(s: string, withYear = false): string {
   const d = parseISO(s)
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}${withYear ? '/' + d.getFullYear() : ''}`
 }
+/** "maio de 2027" */
+export const monthYear = (s: string) => `${MONTHS[parseISO(s).getMonth()]} de ${parseISO(s).getFullYear()}`
 export function weekday(s: string): string {
   return WEEKDAYS[parseISO(s).getDay()]
 }
