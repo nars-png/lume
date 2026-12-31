@@ -12,6 +12,7 @@ import { useSync, useSyncStatus } from './lib/sync'
 import { EDITAIS_FIX, PFN_TEC_FIX, editaisFix, pfnFix } from './lib/editais'
 import { GRAMATICA_FIX, NUCLEO_SEM_DATA_FIX, PAUSA_NUCLEO, PAUSA_NUCLEO_FIX, RELEVANCIA_FIX, RELEVANCIA_UFC_FIX, gramaticaFix, relevanceFix } from './lib/fixes'
 import { today } from './lib/date'
+import { syncNucleus } from './lib/nucleus'
 import { errorReviewChanges } from './lib/errorReviews'
 import { TEC_RELEVANCE, UFC_RELEVANCE } from './lib/relevanceData'
 import Home from './pages/Home'
@@ -160,6 +161,16 @@ export default function App() {
     st.savePlan(plan)
     st.updateSettings({ fixes: [...(useStore.getState().settings.fixes ?? []), PFN_TEC_FIX] })
   }, [data, syncState.status, syncState.lastSync])
+
+  // os núcleos acompanham os planos de origem; depois das correções acima, para não refazer duas vezes
+  useEffect(() => {
+    const ready = syncState.status === 'off' || syncState.status === 'signed-out' || !!syncState.lastSync
+    if (!ready) return
+    for (const p of live(data.plans)) {
+      const next = syncNucleus(data, p)
+      if (next) useStore.getState().savePlan(next)
+    }
+  }, [data.plans, data.topics, syncState.status, syncState.lastSync])
 
   // assunto com erros e sem revisão próxima ganha uma revisão curta
   useEffect(() => {

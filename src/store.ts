@@ -399,7 +399,7 @@ export const useStore = create<Store>()(
           }
           setState({ goals })
           const prev = p.route ? { ...p.route, prev: undefined } : undefined
-          put('plans', { ...p, route: { ...cfg, id: routeId, start, createdAt: today(), errorsInReviews: true, replaced: old.map((g) => g.id), prev } })
+          put('plans', { ...p, ...(p.nucleus ? { nucleus: { ...p.nucleus, stale: undefined } } : {}), route: { ...cfg, id: routeId, start, createdAt: today(), errorsInReviews: true, replaced: old.map((g) => g.id), prev } })
         },
         undoRoute(id) {
           const data = getData()

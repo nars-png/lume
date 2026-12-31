@@ -7,6 +7,8 @@ import { Bar, Modal, PctTag, Empty } from '../components/ui'
 import { editalProgress, scopeOf, scopedLogs, totals } from '../lib/stats'
 import { PlanStatusModal } from '../components/PlanStatus'
 import { FreedSaturday, RouteModal } from '../components/Route'
+import { NucleusModal } from '../components/Nucleus'
+import { eligible, listNames, shortName, sourcesOf } from '../lib/nucleus'
 import { ROUTE_LABEL } from '../lib/route'
 import { holdLabel, holdOf, resumeLabel } from '../lib/hold'
 import { fmtDate, fmtMin, today } from '../lib/date'
@@ -20,6 +22,7 @@ export default function Plans() {
   const [edit, setEdit] = useState<Partial<Plan> | null>(null)
   const [status, setStatus] = useState<Plan | null>(null)
   const [route, setRoute] = useState<Plan | null>(null)
+  const [nucleus, setNucleus] = useState<Plan | 'novo' | null>(null)
   const plans = live(data.plans).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))
   const active = plans.filter((p) => !p.archived)
   const archived = plans.filter((p) => p.archived)
@@ -51,6 +54,10 @@ export default function Plans() {
             <div className="row wrap" style={{ gap: 6, marginTop: 6 }}>
             {hold && <div className="tag pri"><Icon name={hold.kind === 'parada' ? 'stop' : 'pause'} size={12} /> {holdLabel(hold)}</div>}
             {p.route && !p.archived && <div className="tag pri"><Icon name="flame" size={12} /> Rota {ROUTE_LABEL[p.route.kind]}</div>}
+            {p.nucleus && (sourcesOf(data, p.nucleus.from)
+              ? <div className="tag"><Icon name="layers" size={12} /> Concilia {listNames(sourcesOf(data, p.nucleus.from)!.map(shortName))}, de {fmtDate(p.nucleus.start, true)} a {fmtDate(p.nucleus.end, true)}</div>
+              : <div className="tag warn">Um plano de origem foi apagado: este núcleo não se atualiza mais</div>)}
+            {p.nucleus?.stale && !p.archived && <div className="tag warn"><Icon name="flame" size={12} /> O núcleo mudou. Abra a Rota para refazer o cronograma</div>}
             {p.archived && p.endedAt && <div className="tag">Encerrado em {fmtDate(p.endedAt, true)}</div>}
             {sh > 0 && <div className="tag warn"><Icon name="link" size={12} /> {sh} tópicos em comum com outros planos</div>}
             </div>
@@ -73,6 +80,7 @@ export default function Plans() {
           </div>
           <div className="row">
           {!p.archived && <button className="btn sm" disabled={!p.subjects.length} onClick={(e) => { e.stopPropagation(); setRoute(p) }}><Icon name="flame" size={14} /> Rota</button>}
+          {p.nucleus && !p.archived && <button className="btn sm" onClick={(e) => { e.stopPropagation(); setNucleus(p) }}><Icon name="layers" size={14} /> Núcleo</button>}
           <button className="btn sm" onClick={(e) => { e.stopPropagation(); setStatus(p) }}><Icon name={hold || p.archived ? 'play' : 'pause'} size={14} /> {p.archived ? 'Reabrir' : hold ? resumeLabel(hold) : 'Pausar'}</button>
           <button className="btn icon ghost" onClick={(e) => { e.stopPropagation(); setEdit(p) }} aria-label="Editar plano"><Icon name="edit" /></button>
           </div>
@@ -85,7 +93,10 @@ export default function Plans() {
     <div className="stack">
       <div className="row between">
         <span className="muted">{active.length} {active.length === 1 ? 'plano ativo' : 'planos ativos'}</span>
-        <button className="btn primary" onClick={() => setEdit({})}><Icon name="plus" /> Criar plano</button>
+        <div className="row wrap">
+          {eligible(data).length > 1 && <button className="btn" onClick={() => setNucleus('novo')}><Icon name="layers" /> Conciliar planos</button>}
+          <button className="btn primary" onClick={() => setEdit({})}><Icon name="plus" /> Criar plano</button>
+        </div>
       </div>
       {active.length > 1 && (
         <div className="shared-note">
@@ -103,6 +114,7 @@ export default function Plans() {
         </>
       )}
       {route && <RouteModal plan={route} onClose={() => setRoute(null)} />}
+      {nucleus && <NucleusModal plan={nucleus === 'novo' ? undefined : nucleus} onClose={() => setNucleus(null)} onSaved={(id) => { setNucleus(null); setRoute(useStore.getState().plans[id]) }} />}
       {status && <PlanStatusModal plan={status} onClose={() => setStatus(null)} />}
       {edit && <PlanModal plan={edit} onClose={() => setEdit(null)} />}
     </div>
