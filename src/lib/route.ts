@@ -242,7 +242,7 @@ export function routePreview(data: Data, plan: Plan, cfg: RouteConfig, start: st
   let d = start
   for (let n = 0; queue.length && n < MAX_DAYS && !(cfg.until && d > cfg.until); n++, d = addDays(d, 1)) {
     const dow = parseISO(d).getDay()
-    const special = (rt.mockDay === dow ? rt.mockMin : 0) + (rt.errorsDay === dow ? rt.errorsMin : 0)
+    const special = rt.mockDay === dow ? rt.mockMin : 0
     const open = isStudyDay(d, restDays) ? Math.max(0, capacity - special) : 0
     const othersNeed = othersBacklog + (others.get(d) ?? 0)
     othersBacklog = Math.max(0, othersNeed - open)

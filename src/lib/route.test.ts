@@ -108,7 +108,7 @@ describe('datas', () => {
   it('mais tempo por dia termina antes; tempo insuficiente é avisado', () => {
     const d = base({ settings: { ...emptyData().settings, goalDayMin: 120 } })
     expect(run(d, 60).last! < run(d).last!).toBe(true)
-    expect(run(base({ settings: { ...emptyData().settings, restDays: [0, 1, 2, 3, 4, 5] , routine: { errorsMin: 180 } } })).tooLong).toBe(true)
+    expect(run(base({ settings: { ...emptyData().settings, restDays: [0, 1, 2, 3, 4, 5] , routine: { mockDay: 6, mockMin: 180 } } })).tooLong).toBe(true)
   })
 })
 

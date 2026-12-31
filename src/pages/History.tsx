@@ -114,7 +114,7 @@ function HistoryRow({ l, subjectName, color, shared, pct }: { l: StudyLog; subje
         <div className="hist-det">
           <div><div className="label">Tipo</div>{TYPE_LABEL[l.type]}</div>
           <div><div className="label">Tempo</div>{l.minutes ? fmtMin(l.minutes) : '—'}</div>
-          <div><div className="label">Questões</div>{l.qTotal ? <>{l.qRight} certas · {l.qTotal - l.qRight} erradas</> : '—'}</div>
+          <div><div className="label">Questões</div>{l.qTotal ? <>{l.qRight} certas · {l.qTotal - l.qRight} erradas{l.redo && <span className="muted"> · {l.redo.right} de {l.redo.total} erros antigos acertados</span>}</> : '—'}</div>
           <div><div className="label">Páginas</div>{l.pages || '—'}</div>
           <div><div className="label">Registrado</div>{l.createdAt ? new Date(l.createdAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'}</div>
           <div><div className="label">Planos</div>{shared.length ? shared.join(', ') : '—'}</div>
@@ -135,7 +135,7 @@ function ScheduleModal({ l, onClose }: { l: StudyLog; onClose: () => void }) {
   const { scope } = useScope()
   const [base] = useState(() => intervalsFor(data, l.topicId, scope.plan?.id ?? null, today()))
   const [sel, setSel] = useState<number[]>(base)
-  const pending = live(data.reviews).filter((r) => r.topicId === l.topicId && r.status === 'pendente')
+  const pending = live(data.reviews).filter((r) => r.topicId === l.topicId && r.status === 'pendente' && r.kind !== 'erros')
   const [replace, setReplace] = useState(pending.length > 0)
   const save = () => {
     if (replace) pending.forEach((r) => st.remove('reviews', r.id))

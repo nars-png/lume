@@ -7,7 +7,7 @@ import { fmtMin } from './date'
 import { overdueGoals } from './goals'
 import { goalVisible } from './hold'
 import { effectiveReviews } from './reviews'
-import { pendingErrors, planDay, topicPriority } from './routine'
+import { planDay } from './routine'
 
 export interface Message {
   title: string
@@ -24,7 +24,7 @@ export interface DayAgenda {
   pendingGoals: Goal[]
   lateGoals: Goal[]
   reviews: Review[]
-  /** caderno de erros e simulado do dia */
+  /** simulado do dia */
   special: string[]
   reminders: string[]
 }
@@ -43,9 +43,8 @@ export function dayAgenda(data: Data, t: string): DayAgenda {
     .map((e) => `${e.time ? e.time + ' ' : ''}${e.kind === 'prova' ? `Prova: ${e.title}` : e.title}`)
   // só o que cabe no limite do dia, na mesma ordem do bloco Hoje
   const logs = alive(data.logs)
-  const errorCount = pendingErrors(logs, t, topicPriority(data, null, t)).length
-  const day = planDay(data, t, { goals, reviews, logs, plan: null, errorCount })
-  const special = day.special.map((s) => `${s.kind === 'erros' ? 'Caderno de erros' : 'Simulado da semana'} (${fmtMin(s.minutes)})`)
+  const day = planDay(data, t, { goals, reviews, logs, plan: null })
+  const special = day.special.map((s) => `Simulado da semana (${fmtMin(s.minutes)})`)
   return { goals, pendingGoals: day.goals.map((g) => g.goal), lateGoals: overdueGoals(allGoals, t), reviews: day.reviews, special, reminders }
 }
 

@@ -6,7 +6,7 @@ import { Icon } from '../components/Icon'
 import { Bar, Modal, PctTag, Empty } from '../components/ui'
 import { editalProgress, scopeOf, scopedLogs, totals } from '../lib/stats'
 import { PlanStatusModal } from '../components/PlanStatus'
-import { RouteModal } from '../components/Route'
+import { FreedSaturday, RouteModal } from '../components/Route'
 import { ROUTE_LABEL } from '../lib/route'
 import { holdLabel, holdOf, resumeLabel } from '../lib/hold'
 import { fmtDate, fmtMin, today } from '../lib/date'
@@ -93,6 +93,7 @@ export default function Plans() {
           <span>Os planos usam o mesmo catálogo de tópicos. Quando você registra um estudo num tópico que aparece em mais de um edital, ele conta em todos esses planos, sem precisar trocar de plano.</span>
         </div>
       )}
+      {active.map((p) => <FreedSaturday key={p.id} plan={p} onOpen={() => setRoute(p)} />)}
       {active.map(card)}
       {!active.length && <div className="card"><Empty title="Nenhum plano ainda">Crie um plano para cada concurso que você está estudando.</Empty></div>}
       {archived.length > 0 && (
