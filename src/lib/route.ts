@@ -93,6 +93,7 @@ function topOf(items: Item[], plan: Plan, cfg: RouteConfig): Set<ID> {
     if (x.rel > 0 && acc < (total * cfg.cut) / 100 - 1e-9) out.add(x.id)
     acc += x.rel
   }
+  for (const x of items) if (cfg.custom?.[x.id]?.must) out.add(x.id)
   for (const [id, pin] of Object.entries(cfg.pins)) {
     if (pin === 'top') out.add(id)
     else out.delete(id)
@@ -125,7 +126,7 @@ function byEdital(items: Item[]): Item[] {
 export type Level = 'top' | 'low'
 
 /** Tratamento de um tópico: o ajuste dele, depois a regra da disciplina, depois a faixa de cobrança. */
-export function treatmentOf(cfg: RouteConfig, topicId: ID, subjectId: ID, level: Level): Required<TopicTreatment> {
+export function treatmentOf(cfg: RouteConfig, topicId: ID, subjectId: ID, level: Level): Required<Omit<TopicTreatment, 'must'>> {
   const c = cfg.custom?.[topicId]
   const mode = c?.mode ?? (cfg.practice?.includes(subjectId) ? 'questoes' : 'teoria')
   const [minutes, intervals] =

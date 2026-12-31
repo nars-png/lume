@@ -220,7 +220,7 @@ function TopicEditor({ id, subjectId, level, cfg, onTreat }: { id: ID; subjectId
   return (
     <div className="route-edit">
       <span className="tabs">
-        {([['teoria', 'Teoria e questões'], ['questoes', 'Só questões'], ['fora', 'Fora']] as const).map(([v, l]) => <button key={v} className={now.mode === v ? 'on' : ''} onClick={() => onTreat(id, { mode: v })}>{l}</button>)}
+        {([['teoria', 'Teoria e questões'], ['questoes', 'Só questões'], ['fora', 'Fora']] as const).map(([v, l]) => <button key={v} className={now.mode === v ? 'on' : ''} onClick={() => onTreat(id, { must: c?.must, mode: v })}>{l}</button>)}
       </span>
       {now.mode !== 'fora' && (
         <div className="grid g2">

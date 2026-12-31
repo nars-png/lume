@@ -16,6 +16,9 @@ const MASTERED: ID[] = [
   '797073d7-056a-5e88-b019-079449d5b257',
 ]
 
+/** Fazenda Pública em juízo: quase não aparece no TEC, mas é central na Advocacia Pública. Escolha nossa, não estatística. */
+const FAZENDA: ID = 'd700b36f-c70d-54b7-aad1-61058bd28120'
+
 export function suggestedRoute(data: Data, plan: Plan, t: string): { cfg: RouteConfig; start: string; dayLimit: number } | null {
   if (plan.id !== ENAP.id || t >= LAST) return null
   return {
@@ -25,6 +28,7 @@ export function suggestedRoute(data: Data, plan: Plan, t: string): { cfg: RouteC
     cfg: {
       ...defaultRoute(data, plan, 'personalizada'),
       first: plan.subjects.map((s) => s.subjectId),
+      custom: { [FAZENDA]: { must: true } },
       dayMin: 120,
       until: LAST,
       topMin: 60,

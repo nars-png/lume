@@ -74,6 +74,8 @@ export interface RouteConfig {
 
 /** Como um tópico é estudado na rota; o que faltar segue a regra da disciplina */
 export interface TopicTreatment {
+  /** conta como prioritário mesmo com pouco peso, sem passar na frente dos outros */
+  must?: boolean
   mode?: 'teoria' | 'questoes' | 'fora'
   minutes?: number
   intervals?: number[]

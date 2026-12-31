@@ -141,6 +141,10 @@ describe('tempo do plano, data final e ajustes por tópico', () => {
     expect(goals.find((g) => g.topicId === 'a2')?.kind).toBe('questoes')
     expect(goals.find((g) => g.topicId === 'b1')?.kind).toBe('estudo')
   })
+  it('tópico garantido entra com os prioritários, na ordem da relevância', () => {
+    const v = run(base(), { custom: { b2: { must: true } } })
+    expect(ids(v)).toEqual(['a2', 'b1', 'a3', 'b2', 'a1'])
+  })
   it('ajuste de um tópico: tempo, revisões ou fora, e as revisões valem no registro do estudo', () => {
     const custom = { a2: { minutes: 45, intervals: [] }, b1: { mode: 'fora' as const } }
     const v = run(base(), { custom })
