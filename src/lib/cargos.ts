@@ -33,7 +33,7 @@ export const CARGOS: Cargo[] = [
   {
     key: 'pfn', planId: agu('Procurador da Fazenda Nacional').id, short: 'PFN', name: 'Procurador da Fazenda Nacional', color: agu('Procurador da Fazenda Nacional').color,
     fits: 'Combina se você gosta de Tributário a ponto de trabalhar com isso todos os dias: dívida ativa, execução fiscal e transação.',
-    weigh: 'É o mais especializado. Tributário aparece na objetiva, é prioritário nas três discursivas e volta na prova oral.',
+    weigh: 'É o mais especializado. Tributário é a matéria mais cobrada da objetiva, é prioritário nas três discursivas e volta na prova oral.',
   },
   {
     key: 'dpu', planId: DPU.id, short: 'DPU', name: 'Defensor Público Federal', color: '#8a7fb5',
