@@ -11,7 +11,7 @@ const FRI = '2026-12-25'
 const read = (id: string, readAt: string | null): Bulletin => ({ id, updatedAt: 0, ...parseBulletinId(id), readAt })
 const base = (bs: Bulletin[] = [], g: Partial<BulletinGoal> = {}): Data => ({ ...emptyData(), bulletins: Object.fromEntries(bs.map((b) => [b.id, b])), settings: { ...emptyData().settings, bulletins: g } })
 const ids = (l: { court: 'stf' | 'stj'; number: number }[]) => l.map(bulletinId)
-const day = (d: Data) => planDay(d, WED, { goals: [], reviews: [], logs: live(d.logs), plan: null, errorCount: 0 })
+const day = (d: Data) => planDay(d, WED, { goals: [], reviews: [], logs: live(d.logs), plan: null })
 
 describe('meta semanal de informativos', () => {
   it('pede 1 de cada tribunal, do mais novo para o mais antigo', () => {
@@ -77,7 +77,7 @@ describe('registro da leitura', () => {
   it('marca como lido na data escolhida, conta no dia e agenda só as revisões pedidas', () => {
     st().saveLog({ ...reading, date: '2026-12-21' }, { bulletinReviews: [7, 30] })
     expect(st().bulletins['stf-1238']).toMatchObject({ court: 'stf', number: 1238, readAt: '2026-12-21' })
-    expect(planDay(st(), '2026-12-21', { goals: [], reviews: [], logs: live(st().logs), plan: null, errorCount: 0 }).used).toBe(50)
+    expect(planDay(st(), '2026-12-21', { goals: [], reviews: [], logs: live(st().logs), plan: null }).used).toBe(50)
     expect(pend()).toEqual(['2026-12-28', '2027-01-20'])
     useStore.setState(emptyData())
     st().saveLog(reading)

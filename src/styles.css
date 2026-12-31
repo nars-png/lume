@@ -550,6 +550,8 @@ select option { font-family: var(--sans); font-size: 0.92rem; }
 .card-h + .rev-item, .rev-item:first-child { border-top: 0; }
 .rev-item:hover { background: var(--soft); }
 .rev-item.done { opacity: 0.75; }
+.rev-redo { display: flex; align-items: flex-start; gap: 6px; margin-top: 5px; font-size: 0.86rem; color: var(--warn); }
+.rev-redo svg { flex: none; margin-top: 3px; }
 .rev-item.ignored .rev-title { text-decoration: line-through; color: var(--muted); }
 .rev-check input { width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer; }
 .rev-title { font-weight: 500; }
@@ -801,3 +803,8 @@ table.t.cg-top th:first-child, table.t.cg-top td:first-child { padding-left: 20p
 table.t.cg-top th:last-child { text-align: right; }
 @media (max-width: 820px) { table.t.cg-top th:first-child, table.t.cg-top td:first-child { padding-left: 14px; } }
 .cg-weights table.t th.num { text-align: right; }
+
+/* erros refeitos no registro da revisão */
+.redo-box { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--accent-soft); }
+.redo-box .grow { min-width: 200px; }
+.redo-box .field { width: 190px; }

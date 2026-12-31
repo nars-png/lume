@@ -86,6 +86,8 @@ export interface PlanRoute extends RouteConfig {
   id: ID
   start: string
   createdAt: string
+  /** criada depois que os erros foram para as revisões: já usa a hora que era do caderno de sábado */
+  errorsInReviews?: boolean
   /** metas do cronograma anterior, guardadas para desfazer */
   replaced: ID[]
   /** rota anterior, também para desfazer */
@@ -149,7 +151,9 @@ export interface StudyLog extends Base {
   reviewId?: ID
   /** motivos das questões erradas; a soma pode ser menor que o total de erros */
   errors?: Partial<Record<ErrorCause, number>>
-  /** estudo feito no caderno de erros ou num simulado */
+  /** erros antigos do assunto refeitos neste estudo. Já estão somados em qRight e qTotal. */
+  redo?: { right: number; total: number }
+  /** estudo feito num simulado; 'erros' = sessão do antigo caderno de sábado (até dez/2026) */
   routine?: 'erros' | 'simulado'
   /** meta do calendário que este estudo cumpriu */
   goalId?: ID
@@ -169,8 +173,10 @@ export interface Review extends Base {
   sourceDate: string
   status: ReviewStatus
   doneAt?: string
-  /** questões no dia seguinte à teoria, valendo como revisão de 24h */
-  kind?: 'questoes'
+  /** questoes = no dia seguinte à teoria, valendo como revisão de 24h; erros = revisão curta, só dos erros (ver src/lib/errorReviews.ts) */
+  kind?: 'questoes' | 'erros'
+  /** retirada pelo app porque deixou de fazer falta (e não excluída por ela) */
+  auto?: boolean
   /** revisão de um informativo; nesse caso `topicId` repete este id e não existe no catálogo */
   bulletinId?: ID
   /** como foi a revisão, marcado pela estudante */
@@ -289,11 +295,11 @@ export interface Routine {
   fitDay: boolean
   questionsMin: number
   reviewMin: number
-  /** dia da semana (0 = domingo) ou null = desligado */
-  errorsDay: number | null
-  errorsMin: number
+  /** revisão curta, só dos erros, de um assunto sem revisão próxima */
+  shortMin: number
   /** revisão rápida de informativo (versão resumida + Anki) */
   bulletinReviewMin: number
+  /** dia da semana (0 = domingo) ou null = desligado */
   mockDay: number | null
   mockMin: number
   /** disciplinas do último simulado, por plano ('all' = todos os planos): a próxima lista começa por elas */

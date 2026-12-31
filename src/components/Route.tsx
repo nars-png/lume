@@ -18,6 +18,21 @@ import { DateField } from './DateField'
 const topics = (n: number) => `${n} ${n === 1 ? 'tópico' : 'tópicos'}`
 const metas = (n: number) => `${n} ${n === 1 ? 'meta' : 'metas'}`
 
+/** Aviso para o cronograma criado quando o sábado ainda reservava 1h para o caderno de erros. Nada muda sozinho. */
+export function FreedSaturday({ plan, onOpen }: { plan: Plan; onOpen?: () => void }) {
+  const data = useData()
+  // ajuste antigo: null = ela já tinha desligado o caderno de sábado
+  const day = (data.settings.routine as { errorsDay?: number | null } | undefined)?.errorsDay
+  if (!plan.route || plan.route.errorsInReviews || plan.archived || day === null || !replaceableGoals(data, plan.id).length) return null
+  return (
+    <div className="shared-note">
+      <Icon name="calendar" size={16} />
+      <span className="grow">O caderno de erros deixou de ocupar <b>1h do sábado</b>, e o cronograma do plano {plan.name} foi criado antes disso. Para usar essa hora com conteúdo novo, crie o cronograma de novo. O que você já cumpriu e as metas que você criou ficam; as pendentes são remontadas.</span>
+      {onOpen && <button className="btn sm" onClick={onOpen}>Abrir rota</button>}
+    </div>
+  )
+}
+
 /** Resumo da rota do plano, na página do ciclo */
 export function RouteCard({ plan }: { plan: Plan }) {
   const [open, setOpen] = useState(false)
@@ -29,6 +44,7 @@ export function RouteCard({ plan }: { plan: Plan }) {
         <button className="btn sm" onClick={() => setOpen(true)}><Icon name="flame" size={14} /> {r ? 'Mudar' : 'Escolher'}</button>
       </div>
       <div className="small">{r ? <><b>{ROUTE_LABEL[r.kind]}</b>, criada em {fmtDate(r.createdAt, true)}. {ROUTES.find((x) => x.v === r.kind)!.help}</> : 'Escolha como o cronograma deste plano é montado: pelo que mais cai, pela ordem do edital ou do seu jeito.'}</div>
+      <FreedSaturday plan={plan} />
       {open && <RouteModal plan={plan} onClose={() => setOpen(false)} />}
     </div>
   )
@@ -60,7 +76,8 @@ export function RouteModal({ plan, onClose }: { plan: Plan; onClose: () => void 
   const data = useMemo(() => ({ ...saved, settings: { ...saved.settings, goalDayMin: limit || savedLimit } }), [saved, limit, savedLimit])
   const [cfg, setCfg] = useState<RouteConfig>(() => (plan.route && suggested ? { ...plan.route, until: suggested.cfg.until } : plan.route) ?? suggested?.cfg ?? defaultRoute(data, plan, hasRel ? 'expressa' : 'tradicional'))
   const minStart = holdOf(plan, t)?.until ?? t
-  const [start, setStart] = useState(suggested && suggested.start > minStart ? suggested.start : minStart)
+  // ao refazer uma rota que ainda não começou, o início continua o mesmo
+  const [start, setStart] = useState(() => [minStart, suggested?.start ?? '', plan.route?.start ?? ''].reduce((a, b) => (b > a ? b : a)))
   const upd = (p: Partial<RouteConfig>) => setCfg((c) => ({ ...c, ...p }))
   const custom = cfg.kind === 'personalizada'
   // a personalizada começa com o que estava na tela
@@ -121,6 +138,7 @@ export function RouteModal({ plan, onClose }: { plan: Plan; onClose: () => void 
         </>
       }
     >
+      <FreedSaturday plan={plan} />
       <div className="routes" role="radiogroup" aria-label="Rota">
         {ROUTES.map((r) => (
           <button key={r.v} role="radio" aria-checked={cfg.kind === r.v} className={cfg.kind === r.v ? 'on' : ''} disabled={r.v === 'expressa' && !hasRel} onClick={() => choose(r.v)}>

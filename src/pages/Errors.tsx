@@ -5,28 +5,35 @@ import { useUI } from '../uiStore'
 import { Icon } from '../components/Icon'
 import { Bar, Empty } from '../components/ui'
 import { MockForm } from '../components/MockForm'
-import { scopedLogs, totals } from '../lib/stats'
-import { addDays, fmtDate, fmtMin, today, WEEKDAYS } from '../lib/date'
-import { CAUSE, causeSummary, pendingErrors, routineOf, topicPriority, type PendingError } from '../lib/routine'
+import { effectiveReviews, scopedLogs, totals } from '../lib/stats'
+import { addDays, fmtDate, today } from '../lib/date'
+import { CAUSE, causeSummary, errorsByTopic, openErrors, type PendingError } from '../lib/routine'
 
-const PERIODS = [{ k: 7, l: '7 dias' }, { k: 30, l: '30 dias' }, { k: 90, l: '90 dias' }]
-/** tempo médio por assunto no caderno, para sugerir quantos cabem na sessão */
-const PER_TOPIC_MIN = 15
+const PERIODS = [{ k: 7, l: '7 dias' }, { k: 30, l: '30 dias' }, { k: 90, l: '90 dias' }, { k: 0, l: 'Tudo' }]
+const SHOWN = 8
 
+/** Página só de análise: refazer os erros faz parte das revisões (ver src/lib/errorReviews.ts). */
 export default function Errors() {
   const { data, scope } = useScope()
-  const openStudy = useUI((s) => s.openStudy)
+  const go = useUI((s) => s.go)
   const [period, setPeriod] = useState(30)
   const [all, setAll] = useState(false)
   const [mock, setMock] = useState(false)
   const t = today()
-  const rt = routineOf(data.settings)
   const logs = useMemo(() => scopedLogs(data, scope), [data, scope])
-  const pending = useMemo(() => pendingErrors(logs, t, topicPriority(data, scope.plan, t)), [data, scope, logs, t])
-  const inPeriod = logs.filter((l) => l.date > addDays(t, -period) && l.date <= t)
+  const inPeriod = logs.filter((l) => (!period || l.date > addDays(t, -period)) && l.date <= t)
   const sum = causeSummary(inPeriod)
-  const fits = Math.max(1, Math.floor(rt.errorsMin / PER_TOPIC_MIN))
-  const shown = all ? pending : pending.slice(0, fits)
+  const topics = errorsByTopic(inPeriod)
+  const shown = all ? topics : topics.slice(0, SHOWN)
+  const open = openErrors(data.logs, t)
+  const inScope = new Set(logs.map((l) => l.topicId ?? 'disciplina:' + l.subjectId))
+  const pending = [...open.values()].filter((e) => e.topicId && inScope.has(e.key) && data.topics[e.topicId] && !data.topics[e.topicId].deleted)
+  const toRedo = pending.reduce((a, e) => a + e.count, 0)
+  const next = useMemo(() => {
+    const m = new Map<string, string>()
+    for (const r of effectiveReviews(live(data.reviews), t)) if (r.status === 'pendente' && (m.get(r.topicId) ?? '9999') > r.dueDate) m.set(r.topicId, r.dueDate)
+    return m
+  }, [data.reviews, t])
 
   // um simulado = os registros do mesmo dia, inclusive os de disciplinas de fora do plano
   const mocks = [...new Set(logs.filter((l) => l.routine === 'simulado').map((l) => l.date))].slice(0, 6).map((d) => {
@@ -34,49 +41,60 @@ export default function Errors() {
     return { d, t: totals(ls), note: ls[0].note }
   })
 
-  const row = (e: PendingError) => {
-    const main = (Object.entries(e.causes) as [keyof typeof CAUSE, number][]).sort((a, b) => b[1] - a[1])[0]
+  const status = (e: PendingError) => {
+    if (!e.topicId) return <span>Registro sem tópico: não entra nas revisões. Para incluir, edite no Histórico e escolha o tópico.</span>
+    const n = open.get(e.key)?.count ?? 0
+    if (!n) return <span className="tag ok">Todos refeitos</span>
+    const due = next.get(e.topicId)
+    return <span><b>{n}</b> para refazer{due ? <> · {due <= t ? 'na revisão de hoje' : <>na revisão de {fmtDate(due, true)}</>}</> : ''}</span>
+  }
+
+  const row = (e: PendingError & { total: number }) => {
+    const causes = (Object.entries(e.causes) as [keyof typeof CAUSE, number][]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])
     const s = data.subjects[e.subjectId]
     return (
       <div key={e.key} className="rev-item">
-        <span className="err-n" title={`${e.count} ${e.count === 1 ? 'questão errada' : 'questões erradas'} desde a última revisão no caderno`}>{e.count}</span>
+        <span className="err-n" title={`${e.count} ${e.count === 1 ? 'questão errada' : 'questões erradas'} de ${e.total} no período`}>{e.count}</span>
         <div className="grow" style={{ minWidth: 0 }}>
           <b className="rev-title">{e.topicId ? data.topics[e.topicId]?.title ?? '(tópico removido)' : 'Sem tópico'}</b>
           <div className="rev-subj" style={{ color: s?.color }}>{s?.name}</div>
           <div className="rev-meta">
-            {(Object.entries(e.causes) as [keyof typeof CAUSE, number][]).sort((a, b) => b[1] - a[1]).map(([c, n]) => <span key={c} className="tag">{CAUSE[c].short}: {n}</span>)}
+            <span>errou {Math.round((100 * e.count) / e.total)}% de {e.total}</span>
+            {causes.map(([c, n]) => <span key={c} className="tag">{CAUSE[c].short}: {n}</span>)}
             {e.unclassified > 0 && <span className="xs">{e.unclassified} sem motivo marcado</span>}
-            <span>último erro em {fmtDate(e.lastDate)}</span>
           </div>
-          {main && <div className="xs muted" style={{ marginTop: 4 }}>{CAUSE[main[0]].fix}</div>}
+          <div className="small" style={{ marginTop: 4 }}>{status(e)}</div>
+          {causes[0] && <div className="xs muted" style={{ marginTop: 4 }}>{CAUSE[causes[0][0]].fix}</div>}
         </div>
-        <button className="btn sm primary" onClick={() => openStudy({ type: 'questoes', subjectId: e.subjectId, topicId: e.topicId, routine: 'erros', minutes: PER_TOPIC_MIN })}><Icon name="check" size={13} /> Refiz</button>
       </div>
     )
   }
 
   return (
     <div className="stack">
+      <div className="row"><div className="tabs">{PERIODS.map((p) => <button key={p.k} className={period === p.k ? 'on' : ''} onClick={() => setPeriod(p.k)}>{p.l}</button>)}</div></div>
       <div className="grid g-main">
         <div className="card">
           <div className="card-h">
-            <span className="label">Para refazer{pending.length > 0 && ` · ${pending.length} ${pending.length === 1 ? 'assunto' : 'assuntos'}`}</span>
-            <span className="small muted">{rt.errorsDay == null ? 'sem dia fixo' : `${WEEKDAYS[rt.errorsDay]} · ${fmtMin(rt.errorsMin)}`}</span>
+            <span className="label">Onde você erra{topics.length > 0 && ` · ${topics.length} ${topics.length === 1 ? 'assunto' : 'assuntos'}`}</span>
           </div>
-          {pending.length ? (
+          <div className="shared-note" style={{ marginBottom: 10 }}>
+            <Icon name="review" size={16} />
+            <span className="grow">{toRedo ? <><b>{toRedo} {toRedo === 1 ? 'erro' : 'erros'} para refazer</b> ao todo, em {pending.length} {pending.length === 1 ? 'assunto' : 'assuntos'}. Você não precisa cuidar deles aqui: cada revisão já começa pelos erros do assunto.</> : 'Nenhum erro para refazer. Os próximos entram sozinhos nas revisões do assunto.'}</span>
+            {toRedo > 0 && <button className="btn sm" onClick={() => go('revisoes')}>Ver revisões</button>}
+          </div>
+          {topics.length ? (
             <>
-              <div className="small muted" style={{ marginBottom: 6 }}>Erros dos últimos 30 dias que ainda não voltaram ao caderno. Primeiro os assuntos que mais caem e os de acerto baixo.</div>
               {shown.map(row)}
-              {pending.length > fits && <button className="btn sm ghost mt" onClick={() => setAll(!all)}>{all ? `Mostrar só os ${fits} que cabem na sessão` : `Ver mais ${pending.length - fits}`}</button>}
+              {topics.length > SHOWN && <button className="btn sm ghost mt" onClick={() => setAll(!all)}>{all ? 'Mostrar menos' : `Ver mais ${topics.length - SHOWN}`}</button>}
             </>
           ) : (
-            <Empty title="Nenhum erro para refazer">Quando você registrar questões com erros, os assuntos aparecem aqui.</Empty>
+            <Empty title="Nenhum erro no período">Quando você registrar questões com erros, os assuntos aparecem aqui.</Empty>
           )}
         </div>
         <div className="stack">
           <div className="card">
             <div className="card-h"><span className="label">Por que errei</span></div>
-            <div className="tabs" style={{ marginBottom: 10 }}>{PERIODS.map((p) => <button key={p.k} className={period === p.k ? 'on' : ''} onClick={() => setPeriod(p.k)}>{p.l}</button>)}</div>
             {sum.causes.map((c) => (
               <div key={c.v} style={{ marginBottom: 10 }}>
                 <div className="row between small"><span>{CAUSE[c.v].l}</span><b>{c.n} · {c.pct}%</b></div>

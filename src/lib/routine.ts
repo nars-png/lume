@@ -1,7 +1,8 @@
 // Ritmo do estudo: monta um dia que cabe no tempo disponível e organiza os erros.
 // Arquivo puro (sem React nem store): também é usado pelo robô das notificações.
 //
-// Ordem do dia: caderno de erros / simulado (nos dias escolhidos) → questões da teoria de ontem →
+// Os erros são refeitos dentro das revisões (ver errorReviews.ts); não há mais dia do caderno.
+// Ordem do dia: simulado (no dia escolhido) → questões da teoria de ontem →
 // revisões, das mais cobradas para as menos → metas atrasadas remarcadas → conteúdo novo com o tempo que sobrar.
 // Nada muda de data sozinho: o que não cabe continua pendente e volta a disputar lugar amanhã.
 import type { Data, ErrorCause, Goal, ID, Plan, Review, Routine, Settings, StudyLog, StudyType } from '../types'
@@ -14,8 +15,7 @@ export const DEFAULT_ROUTINE: Routine = {
   fitDay: true,
   questionsMin: 30,
   reviewMin: 30,
-  errorsDay: 6,
-  errorsMin: 60,
+  shortMin: 15,
   bulletinReviewMin: 10,
   mockDay: 0,
   mockMin: 120,
@@ -38,7 +38,10 @@ export const CAUSE = Object.fromEntries(CAUSES.map((c) => [c.v, c])) as Record<E
 export const sumErrors = (e?: StudyLog['errors']) => Object.values(e ?? {}).reduce((a, n) => a + (n ?? 0), 0)
 
 /** minutos previstos de uma revisão */
-export const reviewMinutes = (r: Review, rt: Routine) => (r.bulletinId ? rt.bulletinReviewMin : r.kind === 'questoes' ? rt.questionsMin : rt.reviewMin)
+export const reviewMinutes = (r: Review, rt: Routine) => (r.bulletinId ? rt.bulletinReviewMin : r.kind === 'erros' ? rt.shortMin : r.kind === 'questoes' ? rt.questionsMin : rt.reviewMin)
+
+/** questões que cabem no tempo, a 2 minutos cada: 15 em meia hora */
+export const questionsIn = (min: number) => Math.max(1, Math.round(min / 2))
 
 /** acerto abaixo disso deixa o assunto na frente dos outros */
 const minScoreOf = (s: Settings) => s.minScore ?? 70
@@ -79,37 +82,79 @@ export interface PendingError {
   key: string
   topicId: ID | null
   subjectId: ID
-  /** questões erradas desde a última vez que o assunto passou pelo caderno */
+  /** questões erradas que ela ainda não acertou ao refazer */
   count: number
   causes: Partial<Record<ErrorCause, number>>
   /** erros sem motivo marcado */
   unclassified: number
   lastDate: string
-  priority: number
 }
 
 const byTime = (a: StudyLog, b: StudyLog) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.createdAt ?? a.updatedAt) - (b.createdAt ?? b.updatedAt))
 
 /**
- * Assuntos com erros dos últimos 30 dias ainda não revistos no caderno de erros, mais importantes primeiro.
- * Rever o assunto no caderno zera a conta; o que ela errar de novo ali volta na semana seguinte.
+ * Erros que ainda não foram acertados, por assunto. Erro refeito e acertado sai; refeito e errado de novo
+ * fica para a próxima revisão; o que ela não refez também fica.
  */
-export function pendingErrors(logs: StudyLog[], t: string, priority: (id: ID | null) => number): PendingError[] {
-  const from = addDays(t, -30)
+function collectErrors(logs: StudyLog[], t: string): Map<string, PendingError> {
   const out = new Map<string, PendingError>()
-  for (const l of logs.filter((x) => !x.deleted && x.date >= from && x.date <= t).sort(byTime)) {
+  for (const l of logs.filter((x) => !x.deleted && x.date <= t).sort(byTime)) {
     const key = l.topicId ?? 'disciplina:' + l.subjectId
-    if (l.routine === 'erros') out.delete(key)
+    // as sessões do antigo caderno refaziam o assunto inteiro
+    if (l.routine === 'erros' && !l.redo) out.delete(key)
+    let e = out.get(key)
+    if (e && l.redo?.total) {
+      // as refeitas saem da conta; as erradas de novo voltam logo abaixo, com o motivo de agora
+      const causes = { ...e.causes }
+      let n = Math.min(e.count, l.redo.total)
+      const count = e.count - n
+      const free = Math.min(n, e.unclassified)
+      n -= free
+      for (const [c, v] of (Object.entries(causes) as [ErrorCause, number][]).sort((a, b) => b[1] - a[1])) {
+        const x = Math.min(n, v)
+        n -= x
+        if (v > x) causes[c] = v - x
+        else delete causes[c]
+      }
+      e = { ...e, count, causes, unclassified: e.unclassified - free }
+      if (count > 0) out.set(key, e)
+      else out.delete(key)
+    }
     const wrong = l.qTotal - l.qRight
     if (wrong <= 0) continue
-    const e = out.get(key) ?? { key, topicId: l.topicId, subjectId: l.subjectId, count: 0, causes: {}, unclassified: 0, lastDate: l.date, priority: priority(l.topicId) }
+    const cur = out.get(key)
+    const next: PendingError = cur ? { ...cur, causes: { ...cur.causes } } : { key, topicId: l.topicId, subjectId: l.subjectId, count: 0, causes: {}, unclassified: 0, lastDate: l.date }
+    next.count += wrong
+    next.lastDate = l.date
+    for (const [c, n] of Object.entries(l.errors ?? {}) as [ErrorCause, number][]) next.causes[c] = (next.causes[c] ?? 0) + n
+    next.unclassified += Math.max(0, wrong - sumErrors(l.errors))
+    out.set(key, next)
+  }
+  return out
+}
+
+let cache: { logs: Data['logs']; t: string; map: Map<string, PendingError> } | null = null
+/** erros a refazer, pelo id do tópico ('disciplina:<id>' quando o estudo não tem tópico). Vale para todos os planos. */
+export function openErrors(logs: Data['logs'], t: string): Map<string, PendingError> {
+  if (cache?.logs !== logs || cache.t !== t) cache = { logs, t, map: collectErrors(Object.values(logs ?? {}), t) }
+  return cache.map
+}
+
+/** questões erradas por assunto num conjunto de estudos, dos que têm mais erros para os que têm menos */
+export function errorsByTopic(logs: StudyLog[]): (PendingError & { total: number })[] {
+  const out = new Map<string, PendingError & { total: number }>()
+  for (const l of [...logs].filter((x) => !x.deleted && x.qTotal > 0).sort(byTime)) {
+    const key = l.topicId ?? 'disciplina:' + l.subjectId
+    const e = out.get(key) ?? { key, topicId: l.topicId, subjectId: l.subjectId, count: 0, total: 0, causes: {}, unclassified: 0, lastDate: '' }
+    const wrong = Math.max(0, l.qTotal - l.qRight)
+    e.total += l.qTotal
     e.count += wrong
-    e.lastDate = l.date
+    if (wrong) e.lastDate = l.date
     for (const [c, n] of Object.entries(l.errors ?? {}) as [ErrorCause, number][]) e.causes[c] = (e.causes[c] ?? 0) + n
     e.unclassified += Math.max(0, wrong - sumErrors(l.errors))
     out.set(key, e)
   }
-  return [...out.values()].sort((a, b) => b.priority - a.priority || b.count - a.count || (a.lastDate < b.lastDate ? 1 : -1))
+  return [...out.values()].filter((e) => e.count > 0).sort((a, b) => b.count - a.count || (a.lastDate < b.lastDate ? 1 : -1))
 }
 
 export interface CauseSummary {
@@ -141,7 +186,7 @@ export interface DayPlan {
   used: number
   /** soma do que foi escolhido para o resto do dia */
   planned: number
-  special: { kind: 'erros' | 'simulado'; minutes: number }[]
+  special: { kind: 'simulado'; minutes: number }[]
   reviews: Review[]
   /** `part` = só cabe esta parte da meta hoje */
   goals: { goal: Goal; part?: number }[]
@@ -159,23 +204,21 @@ function usedOn(data: Data, t: string, logs: StudyLog[], rt: Routine): number {
   return todays.reduce((a, l) => a + l.minutes, 0) + ticked
 }
 
-/** caderno de erros e simulado marcados para o dia `d` */
-function specialsOn(d: string, logs: StudyLog[], rt: Routine, hasErrors: boolean): DayPlan['special'] {
+/** simulado marcado para o dia `d` */
+function specialsOn(d: string, logs: StudyLog[], rt: Routine): DayPlan['special'] {
   const dow = parseISO(d).getDay()
   const out: DayPlan['special'] = []
   // simulado feito em outro dia da semana dispensa o do dia marcado
   if (rt.mockDay === dow && !logs.some((l) => l.routine === 'simulado' && l.date > addDays(d, -6) && l.date <= d)) out.push({ kind: 'simulado', minutes: rt.mockMin })
-  const errorsLeft = rt.errorsMin - logs.filter((l) => l.routine === 'erros' && l.date === d).reduce((a, l) => a + l.minutes, 0)
-  if (rt.errorsDay === dow && hasErrors && errorsLeft > 0) out.push({ kind: 'erros', minutes: errorsLeft })
   return out
 }
 
 /**
- * Tempo livre para metas em cada dia a partir de `t`: o limite do dia menos o caderno de erros, o simulado,
+ * Tempo livre para metas em cada dia a partir de `t`: o limite do dia menos o simulado,
  * o que já foi estudado hoje e as revisões pendentes. Revisão que não cabe no dia (ou cai na folga)
  * ocupa o próximo dia de estudo. `reviews` = todas as pendentes, atrasadas e futuras.
  */
-export function freeTime(data: Data, t: string, input: { reviews: Review[]; logs: StudyLog[]; errorCount: number }): (date: string) => number {
+export function freeTime(data: Data, t: string, input: { reviews: Review[]; logs: StudyLog[] }): (date: string) => number {
   const rt = routineOf(data.settings)
   const { capacity, restDays } = rulesOf(data.settings)
   const logs = input.logs.filter((l) => !l.deleted)
@@ -190,7 +233,7 @@ export function freeTime(data: Data, t: string, input: { reviews: Review[]; logs
   let backlog = 0
   return (date) => {
     for (; next <= date; next = addDays(next, 1)) {
-      const special = specialsOn(next, logs, rt, next > t || input.errorCount > 0).reduce((a, s) => a + s.minutes, 0)
+      const special = specialsOn(next, logs, rt).reduce((a, s) => a + s.minutes, 0)
       const time = isStudyDay(next, restDays) ? Math.max(0, capacity - special - (next === t ? usedOn(data, t, logs, rt) : 0)) : 0
       const load = backlog + (due.get(next) ?? 0)
       free.set(next, Math.max(0, time - load))
@@ -207,12 +250,12 @@ const MIN_PART = 30
  * Escolhe o que cabe hoje.
  * `goals` = metas de hoje; `reviews` = revisões pendentes que já venceram; `logs` = todos os estudos.
  */
-export function planDay(data: Data, t: string, input: { goals: Goal[]; reviews: Review[]; logs: StudyLog[]; plan: Plan | null; errorCount: number }): DayPlan {
+export function planDay(data: Data, t: string, input: { goals: Goal[]; reviews: Review[]; logs: StudyLog[]; plan: Plan | null }): DayPlan {
   const rt = routineOf(data.settings)
   const limit = rulesOf(data.settings).capacity
   const logs = input.logs.filter((l) => !l.deleted)
   const used = usedOn(data, t, logs, rt)
-  const special = specialsOn(t, logs, rt, input.errorCount > 0)
+  const special = specialsOn(t, logs, rt)
 
   const prio = topicPriority(data, input.plan, t)
   const rank = new Map(input.reviews.map((r) => [r.id, prio(r.topicId)]))
