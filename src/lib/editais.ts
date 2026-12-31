@@ -1,19 +1,23 @@
-// Ajuste dos planos aos editais de 29/12/2026, aprovado por ela em 30/12/2026: o ENAP ganha o que faltava e o
+// Ajuste dos planos aos editais de 29 e 30/12/2026: o ENAP e a DPU ganham o que faltava e o
 // AGU Unificado dá lugar a três planos (Advogado da União, Procurador Federal e Fazenda Nacional).
 // Arquivo puro: devolve só o que muda. Os ids são fixos, então aplicar em dois aparelhos não duplica nada.
 import type { CalEvent, Data, ID, Plan, PlanSubject, Subject, Topic } from '../types'
-import { AGU_ORIGINAL, AGU_PLANS, AGU_UNIFICADO, ENAP, ENAP_REMOVE, LEMBRETE_ENAP, NEW_SUBJECTS, NEW_TOPICS, type EditalPlan } from './editaisData'
+import { AGU_ORIGINAL, AGU_PLANS, AGU_UNIFICADO, DPU, DPU_REMOVE, ENAP, ENAP_REMOVE, LEMBRETE_ENAP, NEW_SUBJECTS, NEW_TOPICS, type EditalPlan } from './editaisData'
 import { isPending } from './goals'
 import { TEC_RELEVANCE } from './relevanceData'
 
 export const EDITAIS_FIX = 'editais-agu-enap-2026-12'
 
 const ENAP_SITE = 'cebraspe.org.br/concursos/agu_26_enap'
+const DPU_SITE = 'cebraspe.org.br/concursos/dpu_26_defensor'
 const AGU_SITE = 'cebraspe.org.br/concursos/agu_26'
 const EVENTS: (Pick<CalEvent, 'id' | 'date' | 'title' | 'note'> & { planId: ID })[] = [
   { id: 'edital-enap-inicio', date: '2027-01-06', title: 'ENAP: abre a inscrição (e o pedido de isenção, até 12/01)', note: `R$ 96, em ${ENAP_SITE}. Vai até 28/01.`, planId: ENAP.id },
   { id: 'edital-enap-fim', date: '2027-01-28', title: 'ENAP: último dia de inscrição', note: `Em ${ENAP_SITE}.`, planId: ENAP.id },
   { id: 'edital-enap-taxa', date: '2027-02-01', title: 'ENAP: último dia para pagar a taxa', note: 'R$ 96.', planId: ENAP.id },
+  { id: 'edital-dpu-isencao', date: '2027-01-05', title: 'DPU: último dia para pedir isenção da taxa (até 18h)', note: `Em ${DPU_SITE}.`, planId: DPU.id },
+  { id: 'edital-dpu-fim', date: '2027-01-25', title: 'DPU: último dia de inscrição', note: `R$ 300, em ${DPU_SITE}.`, planId: DPU.id },
+  { id: 'edital-dpu-taxa', date: '2027-01-27', title: 'DPU: último dia para pagar a taxa', note: 'R$ 300.', planId: DPU.id },
   { id: 'edital-agu-inicio', date: '2027-05-11', title: 'AGU: abre a inscrição (e o pedido de isenção, até 17/05)', note: `Taxa única de R$ 375, em ${AGU_SITE}. Exige o ENAP. Vai até 03/06.`, planId: AGU_PLANS[0].id },
   { id: 'edital-agu-fim', date: '2027-06-03', title: 'AGU: último dia de inscrição', note: `Em ${AGU_SITE}. A taxa pode ser paga até 07/06.`, planId: AGU_PLANS[0].id },
 ]
@@ -37,9 +41,11 @@ function mergeSubjects(current: PlanSubject[], edital: PlanSubject[], drop: Set<
 export function editaisFix(data: Data): EditaisChange | null {
   const enap = data.plans[ENAP.id]
   const agu = data.plans[AGU_UNIFICADO]
+  const dpu = data.plans[DPU.id]
   const hasEnap = !!enap && !enap.deleted
+  const hasDpu = !!dpu && !dpu.deleted
   const hasAgu = !!agu && !agu.deleted
-  if (!hasEnap && !hasAgu) return null
+  if (!hasEnap && !hasDpu && !hasAgu) return null
   const out: EditaisChange = { subjects: [], topics: [], plans: [], events: [] }
 
   // tópicos do catálogo que ela apagou não voltam; os que faltam são criados no fim da disciplina
@@ -56,11 +62,16 @@ export function editaisFix(data: Data): EditaisChange | null {
     out.topics.push({ id: t.id, updatedAt: 0, subjectId: t.subjectId, parentId: null, title: t.title, order })
   }
 
+  // o que ela já estudou fica no plano, mesmo fora do edital
+  const studied = new Set(Object.values(data.logs).filter((l) => !l.deleted).map((l) => l.topicId))
+  const adjust = (plan: Plan, edital: EditalPlan, remove: ID[], examDate: string): Plan => {
+    const drop = new Set(remove.filter((id) => !studied.has(id) && !data.topics[id]?.done))
+    const subjects = mergeSubjects(plan.subjects, clean(edital.subjects), drop).filter((ps) => ps.topicIds.length)
+    return { ...plan, examDate: plan.examDate ?? examDate, subjects, ...relevanceOf(plan, edital, remove) }
+  }
+  if (hasDpu) out.plans.push(adjust(dpu, DPU, DPU_REMOVE, '2027-03-14'))
   if (hasEnap) {
-    // o que ela já estudou fica no plano, mesmo fora do edital
-    const studied = new Set(Object.values(data.logs).filter((l) => !l.deleted).map((l) => l.topicId))
-    const drop = new Set(ENAP_REMOVE.filter((id) => !studied.has(id) && !data.topics[id]?.done))
-    out.plans.push({ ...enap, examDate: enap.examDate ?? '2027-03-21', subjects: mergeSubjects(enap.subjects, clean(ENAP.subjects), drop).filter((ps) => ps.topicIds.length), ...relevanceOf(enap) })
+    out.plans.push(adjust(enap, ENAP, ENAP_REMOVE, '2027-03-21'))
     const old = data.events[LEMBRETE_ENAP]
     if (old && !old.deleted && !old.done) out.events.push({ ...old, done: true })
   }
@@ -77,15 +88,15 @@ export function editaisFix(data: Data): EditaisChange | null {
     if (!agu.archived && !Object.values(data.goals).some((g) => g.planId === agu.id && isPending(g))) out.plans.push({ ...agu, archived: true, endedAt: '2026-12-30', hold: undefined })
   }
 
-  for (const e of EVENTS) if (!data.events[e.id] && (e.planId === ENAP.id ? hasEnap : hasAgu)) out.events.push({ ...e, updatedAt: 0, kind: 'lembrete' })
+  for (const e of EVENTS) if (!data.events[e.id] && (e.planId === ENAP.id ? hasEnap : e.planId === DPU.id ? hasDpu : hasAgu)) out.events.push({ ...e, updatedAt: 0, kind: 'lembrete' })
   return out
 }
 
-/** relevância nova do ENAP; o valor que ela mudou à mão continua valendo */
-function relevanceOf(plan: Plan): Pick<Plan, 'relevance' | 'relevanceSource'> {
+/** relevância nova do plano; o valor que ela mudou à mão continua valendo */
+function relevanceOf(plan: Plan, edital: EditalPlan, remove: ID[]): Pick<Plan, 'relevance' | 'relevanceSource'> {
   const before = TEC_RELEVANCE[plan.id]?.values ?? {}
   const relevance: Record<ID, number> = { ...(plan.relevance ?? {}) }
-  for (const id of ENAP_REMOVE) if (relevance[id] === before[id]) delete relevance[id]
-  for (const [id, v] of Object.entries((ENAP as EditalPlan).relevance)) if (relevance[id] == null || relevance[id] === before[id]) relevance[id] = v
-  return { relevance, relevanceSource: ENAP.source }
+  for (const id of remove) if (relevance[id] === before[id]) delete relevance[id]
+  for (const [id, v] of Object.entries(edital.relevance)) if (relevance[id] == null || relevance[id] === before[id]) relevance[id] = v
+  return { relevance, relevanceSource: edital.source }
 }
