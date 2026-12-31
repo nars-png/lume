@@ -10,7 +10,7 @@ import { ReminderAlarms } from './components/Reminders'
 import { HoverTip } from './components/HoverTip'
 import { useSync, useSyncStatus } from './lib/sync'
 import { EDITAIS_FIX, editaisFix } from './lib/editais'
-import { GRAMATICA_FIX, PAUSA_NUCLEO, PAUSA_NUCLEO_FIX, RELEVANCIA_FIX, RELEVANCIA_UFC_FIX, gramaticaFix, relevanceFix } from './lib/fixes'
+import { GRAMATICA_FIX, NUCLEO_SEM_DATA_FIX, PAUSA_NUCLEO, PAUSA_NUCLEO_FIX, RELEVANCIA_FIX, RELEVANCIA_UFC_FIX, gramaticaFix, relevanceFix } from './lib/fixes'
 import { today } from './lib/date'
 import { TEC_RELEVANCE, UFC_RELEVANCE } from './lib/relevanceData'
 import Home from './pages/Home'
@@ -119,6 +119,16 @@ export default function App() {
     const st = useStore.getState()
     if (!plan.hold && !plan.archived && today() < PAUSA_NUCLEO.until) st.resumePlan(plan.id, { date: PAUSA_NUCLEO.until, mode: 'continuar', kind: 'pausa' })
     st.updateSettings({ fixes: [...(useStore.getState().settings.fixes ?? []), PAUSA_NUCLEO_FIX] })
+  }, [data, syncState.status, syncState.lastSync])
+
+  // e sem data de volta, pedida em 31/12/2026: aplica uma vez, depois da pausa com data
+  useEffect(() => {
+    const ready = syncState.status === 'off' || syncState.status === 'signed-out' || !!syncState.lastSync
+    const plan = data.plans[PAUSA_NUCLEO.planId]
+    if (!ready || !plan || plan.deleted || !data.settings.fixes?.includes(PAUSA_NUCLEO_FIX) || data.settings.fixes.includes(NUCLEO_SEM_DATA_FIX)) return
+    const st = useStore.getState()
+    if (!plan.archived) st.holdPlan(plan.id, 'pausa')
+    st.updateSettings({ fixes: [...(useStore.getState().settings.fixes ?? []), NUCLEO_SEM_DATA_FIX] })
   }, [data, syncState.status, syncState.lastSync])
 
   // planos do ENAP e da AGU conforme os editais de 29/12/2026: aplica uma vez, depois da relevância original
