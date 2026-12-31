@@ -9,7 +9,7 @@ import { Timer } from './components/Timer'
 import { ReminderAlarms } from './components/Reminders'
 import { HoverTip } from './components/HoverTip'
 import { useSync, useSyncStatus } from './lib/sync'
-import { EDITAIS_FIX, editaisFix } from './lib/editais'
+import { EDITAIS_FIX, PFN_TEC_FIX, editaisFix, pfnFix } from './lib/editais'
 import { GRAMATICA_FIX, NUCLEO_SEM_DATA_FIX, PAUSA_NUCLEO, PAUSA_NUCLEO_FIX, RELEVANCIA_FIX, RELEVANCIA_UFC_FIX, gramaticaFix, relevanceFix } from './lib/fixes'
 import { today } from './lib/date'
 import { TEC_RELEVANCE, UFC_RELEVANCE } from './lib/relevanceData'
@@ -147,6 +147,17 @@ export default function App() {
     ch.events.forEach((x) => st.set('events', x))
     if (ch.plans.some((p) => p.archived && p.id === st.activePlanId)) st.setUI({ activePlanId: 'all' })
     st.updateSettings({ fixes: [...(useStore.getState().settings.fixes ?? []), EDITAIS_FIX] })
+  }, [data, syncState.status, syncState.lastSync])
+
+  // números do caderno TEC da Fazenda Nacional no lugar da estimativa: aplica uma vez, depois dos planos dos editais
+  useEffect(() => {
+    const ready = syncState.status === 'off' || syncState.status === 'signed-out' || !!syncState.lastSync
+    if (!ready || data.settings.fixes?.includes(PFN_TEC_FIX) || !data.settings.fixes?.includes(EDITAIS_FIX)) return
+    const plan = pfnFix(data)
+    if (!plan) return
+    const st = useStore.getState()
+    st.savePlan(plan)
+    st.updateSettings({ fixes: [...(useStore.getState().settings.fixes ?? []), PFN_TEC_FIX] })
   }, [data, syncState.status, syncState.lastSync])
 
   const navBtn = (n: (typeof NAV)[number]): ReactNode => (

@@ -2,7 +2,7 @@
 // AGU Unificado dá lugar a três planos (Advogado da União, Procurador Federal e Fazenda Nacional).
 // Arquivo puro: devolve só o que muda. Os ids são fixos, então aplicar em dois aparelhos não duplica nada.
 import type { CalEvent, Data, ID, Plan, PlanSubject, Subject, Topic } from '../types'
-import { AGU_ORIGINAL, AGU_PLANS, AGU_UNIFICADO, DPU, DPU_REMOVE, ENAP, ENAP_REMOVE, LEMBRETE_ENAP, NEW_SUBJECTS, NEW_TOPICS, POLITICAS_ANTIGO, type EditalPlan } from './editaisData'
+import { AGU_ORIGINAL, AGU_PLANS, AGU_UNIFICADO, DPU, DPU_REMOVE, ENAP, ENAP_REMOVE, LEMBRETE_ENAP, NEW_SUBJECTS, NEW_TOPICS, PFN_ESTIMATIVA, PFN_PESOS_ESTIMADOS, POLITICAS_ANTIGO, type EditalPlan } from './editaisData'
 import { isPending } from './goals'
 import { TEC_RELEVANCE } from './relevanceData'
 
@@ -107,4 +107,19 @@ function relevanceOf(plan: Plan, edital: EditalPlan, remove: ID[]): Pick<Plan, '
   for (const id of remove) if (relevance[id] === before[id]) delete relevance[id]
   for (const [id, v] of Object.entries(edital.relevance)) if (relevance[id] == null || relevance[id] === before[id]) relevance[id] = v
   return { relevance, relevanceSource: edital.source }
+}
+
+/** 31/12/2026: a estimativa da PFN dá lugar ao caderno do TEC do cargo */
+export const PFN_TEC_FIX = 'relevancia-pfn-2026-12'
+
+/** Plano da PFN com os números reais. O que ela mudou à mão (número ou peso) fica. null = plano ainda não existe aqui. */
+export function pfnFix(data: Data): Plan | null {
+  const novo = AGU_PLANS.find((p) => p.role === 'Procurador da Fazenda Nacional')!
+  const plan = data.plans[novo.id]
+  if (!plan || plan.deleted) return null
+  const relevance: Record<ID, number> = { ...(plan.relevance ?? {}) }
+  for (const [id, v] of Object.entries(novo.relevance)) if (relevance[id] === PFN_ESTIMATIVA[id]) relevance[id] = v
+  const peso = new Map(novo.subjects.map((ps) => [ps.subjectId, ps.weight]))
+  const subjects = plan.subjects.map((ps) => (ps.weight === PFN_PESOS_ESTIMADOS[ps.subjectId] ? { ...ps, weight: peso.get(ps.subjectId) ?? ps.weight } : ps))
+  return { ...plan, subjects, relevance, relevanceSource: novo.source }
 }
