@@ -1,0 +1,20 @@
+name: Manter o Supabase ativo
+# O plano gratuito do Supabase pausa o projeto depois de 7 dias com pouco uso do banco.
+# Esta consulta (com a chave pública, sem ler dados de ninguém) conta como uso. Se o Supabase
+# não responder, a execução falha e fica vermelha na aba Actions.
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/manter-supabase.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  consultar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/manter-supabase.sh

@@ -8,6 +8,7 @@ import { StudyForm } from './components/StudyForm'
 import { Timer } from './components/Timer'
 import { ReminderAlarms } from './components/Reminders'
 import { HoverTip } from './components/HoverTip'
+import { SyncWarning } from './components/SyncWarning'
 import { useSync, useSyncStatus } from './lib/sync'
 import { EDITAIS_FIX, PFN_TEC_FIX, editaisFix, pfnFix } from './lib/editais'
 import { GRAMATICA_FIX, NUCLEO_SEM_DATA_FIX, PAUSA_NUCLEO, PAUSA_NUCLEO_FIX, RELEVANCIA_FIX, RELEVANCIA_UFC_FIX, gramaticaFix, relevanceFix } from './lib/fixes'
@@ -225,6 +226,7 @@ export default function App() {
           </button>
         </header>
         <main className="content">
+          <SyncWarning />
           <PageView page={page} />
         </main>
         <ReminderAlarms />

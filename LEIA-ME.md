@@ -45,6 +45,8 @@ A pasta `dist/` pode ser publicada de graça no GitHub Pages, Netlify ou Cloudfl
 
 Como funciona: cada aparelho guarda tudo localmente e funciona offline. Com login, cada alteração é enviada alguns segundos depois; ao abrir o app ou voltar a ele, os dados da nuvem são mesclados com os locais, item por item, vencendo a alteração mais recente. A URL e a chave também podem ir no build por variáveis `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` (assim ninguém precisa colar nada).
 
+O plano gratuito do Supabase pausa o projeto depois de 7 dias com pouco uso (os dados ficam guardados; reative em supabase.com com *Resume project*). O workflow `.github/workflows/manter-supabase.yml` faz uma consulta mínima a cada 6 horas para isso não acontecer e falha, em vermelho na aba *Actions*, se o Supabase não responder. No app, um aviso no topo aparece quando o aparelho está sem conta conectada ou há mais de um dia sem sincronizar.
+
 ## Notificações (metas e revisões do dia)
 
 Em *Ajustes → Notificações*, cada aparelho escolhe a hora do **resumo do dia** (metas, revisões e lembretes de hoje) e do **lembrete do que falta** (só chega se ainda houver meta ou revisão pendente). Funcionam com o Lume fechado, no Android (Firefox ou Chrome) e no computador (com o navegador aberto em segundo plano).

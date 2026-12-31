@@ -5,9 +5,15 @@ import { createClient, type SupabaseClient, type Session } from '@supabase/supab
 import { create } from 'zustand'
 import { useStore, getData, mergeData, emptyData } from '../store'
 import type { Data } from '../types'
+import { explain, retryNetwork } from './netError'
 
 const CFG_KEY = 'lume-sync-config'
 const TABLE = 'lume_state'
+const LAST_KEY = 'lume-last-sync'
+const DAY = 24 * 3600 * 1000
+
+/** última sincronização que deu certo neste aparelho, guardada entre aberturas do app */
+export const lastSyncOk = (): number | null => Number(localStorage.getItem(LAST_KEY)) || null
 
 export interface SyncConfig {
   url: string
@@ -38,8 +44,10 @@ interface SyncState {
   email: string | null
   lastSync: number | null
   error: string | null
+  /** a nuvem não está recebendo os registros deste aparelho: mostra o aviso no topo */
+  stopped: boolean
 }
-export const useSync = create<SyncState>(() => ({ status: 'off', email: null, lastSync: null, error: null }))
+export const useSync = create<SyncState>(() => ({ status: 'off', email: null, lastSync: null, error: null, stopped: false }))
 
 let client: SupabaseClient | null = null
 let session: Session | null = null
@@ -54,19 +62,23 @@ export function getClient(): SupabaseClient | null {
   return client
 }
 
+const reason = (e: unknown) => explain(e, getConfig()?.url ?? '')
+
 async function init() {
   const c = getClient()
   if (!c) {
-    useSync.setState({ status: 'off', email: null })
+    useSync.setState({ status: 'off', email: null, stopped: false })
     return
   }
-  const { data } = await c.auth.getSession()
+  const { data, error } = await c.auth.getSession()
   session = data.session
-  useSync.setState({ status: session ? 'ok' : 'signed-out', email: session?.user.email ?? null })
+  useSync.setState({ status: session ? 'ok' : 'signed-out', email: session?.user.email ?? null, stopped: !session })
+  // sem conexão, a sessão salva não pôde ser renovada: avisa em vez de só parecer que saiu da conta
+  if (error) reason(error).then((m) => !session && useSync.setState({ error: m }))
   c.auth.onAuthStateChange((_e, s) => {
     const was = session?.user.id
     session = s
-    useSync.setState({ status: s ? 'ok' : 'signed-out', email: s?.user.email ?? null })
+    useSync.setState({ status: s ? 'ok' : 'signed-out', email: s?.user.email ?? null, ...(s ? {} : { stopped: true }) })
     if (s && s.user.id !== was) syncNow()
   })
   if (session) syncNow()
@@ -86,24 +98,28 @@ export async function syncNow(): Promise<void> {
     applyingRemote = false
     const { error: e2 } = await c.from(TABLE).upsert({ user_id: session.user.id, data: merged, updated_at: new Date().toISOString() })
     if (e2) throw e2
-    useSync.setState({ status: 'ok', lastSync: Date.now() })
+    const now = Date.now()
+    localStorage.setItem(LAST_KEY, String(now))
+    useSync.setState({ status: 'ok', lastSync: now, error: null, stopped: false })
   } catch (e) {
     applyingRemote = false
-    useSync.setState({ status: 'error', error: (e as Error).message })
+    // uma falha passageira (sem sinal, por exemplo) não vira aviso; um dia inteiro sem sincronizar, sim
+    useSync.setState({ status: 'error', error: await reason(e), stopped: Date.now() - (lastSyncOk() ?? 0) > DAY })
   }
 }
 
 export async function signIn(email: string, password: string) {
   const c = getClient()
   if (!c) throw new Error('Configure o Supabase primeiro.')
-  const { error } = await c.auth.signInWithPassword({ email, password })
-  if (error) throw error
+  const { error } = await retryNetwork(() => c.auth.signInWithPassword({ email, password }))
+  if (error) throw new Error(await reason(error))
+  useSync.setState({ error: null })
 }
 export async function signUp(email: string, password: string) {
   const c = getClient()
   if (!c) throw new Error('Configure o Supabase primeiro.')
   const { data, error } = await c.auth.signUp({ email, password })
-  if (error) throw error
+  if (error) throw new Error(await reason(error))
   return !data.session // true = precisa confirmar e-mail
 }
 export async function signOut() {

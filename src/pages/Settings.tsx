@@ -157,13 +157,15 @@ export default function SettingsPage() {
   const [goalQ, setGoalQ] = useState(String(data.settings.weeklyQuestionsGoal || ''))
   const [showSql, setShowSql] = useState(false)
 
+  const [failed, setFailed] = useState<string | null>(null)
   const run = async (fn: () => Promise<unknown>, ok?: string) => {
     setBusy(true)
+    setFailed(null)
     try {
       const r = await fn()
       if (ok) notify(typeof r === 'string' ? r : ok)
     } catch (e) {
-      alert((e as Error).message)
+      setFailed((e as Error).message)
     } finally {
       setBusy(false)
     }
@@ -214,7 +216,7 @@ export default function SettingsPage() {
         ) : sync.email ? (
           <div className="row wrap">
             <div className="grow small">Conectada como <b>{sync.email}</b>. As alterações são enviadas automaticamente.</div>
-            <button className="btn" disabled={busy} onClick={() => run(syncNow, 'Sincronizado.')}><Icon name="cycle" size={15} /> Sincronizar agora</button>
+            <button className="btn" disabled={busy} onClick={() => run(async () => { await syncNow(); const s = useSync.getState(); if (s.status === 'error') throw new Error(s.error ?? 'Não consegui sincronizar.') }, 'Sincronizado.')}><Icon name="cycle" size={15} /> Sincronizar agora</button>
             <button className="btn ghost" onClick={() => run(signOut)}>Sair</button>
           </div>
         ) : (
@@ -224,7 +226,7 @@ export default function SettingsPage() {
               <input className="in" type="password" placeholder="Senha" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="current-password" />
             </div>
             <div className="row wrap">
-              <button className="btn primary" disabled={busy || !email || pass.length < 6} onClick={() => run(() => signIn(email, pass), 'Conectada.')}>Entrar</button>
+              <button className="btn primary" disabled={busy || !email || pass.length < 6} onClick={() => run(() => signIn(email, pass), 'Conectada.')}>{busy ? 'Aguarde…' : 'Entrar'}</button>
               <button className="btn" disabled={busy || !email || pass.length < 6} onClick={() => run(async () => ((await signUp(email, pass)) ? 'Conta criada. Confirme pelo link enviado ao e-mail e depois entre.' : 'Conta criada.'), 'ok')}>Criar conta</button>
               <div className="grow" />
               <button className="btn ghost sm" onClick={() => setShowSql(!showSql)}>SQL da tabela</button>
@@ -233,7 +235,7 @@ export default function SettingsPage() {
             <div className="xs muted">Ao entrar, os dados deste aparelho são mesclados com os da nuvem. Nada é apagado.</div>
           </div>
         )}
-        {sync.error && <div className="small mt" style={{ color: 'var(--bad)' }}>Erro: {sync.error}</div>}
+        {(failed || sync.error) && <div className="small mt" role="alert" style={{ color: 'var(--bad)' }}>{failed ?? sync.error}</div>}
         {showSql && <pre style={{ background: 'var(--soft)', padding: 12, borderRadius: 10, fontSize: '0.75rem', overflowX: 'auto', marginTop: 12 }}>{SETUP_SQL}</pre>}
       </div>
 
