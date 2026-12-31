@@ -9,7 +9,8 @@ import { TYPE_LABEL } from '../components/StudyForm'
 import { effectiveReviews, reviewsInScope, totals } from '../lib/stats'
 import { fmtDate, fmtMin, today, weekday, relDays, addDays } from '../lib/date'
 import { bulletinName, bulletinUrl, isBulletinReading, parseBulletinId } from '../lib/bulletins'
-import { reviewMinutes, routineOf } from '../lib/routine'
+import { openErrors, reviewMinutes, routineOf } from '../lib/routine'
+import { reviewMix } from '../lib/errorReviews'
 import type { ID, Review } from '../types'
 import { Picker } from '../components/Picker'
 import { DateField } from '../components/DateField'
@@ -92,22 +93,36 @@ export function ReviewItem({ r }: { r: Review }) {
   const done = r.status === 'feita'
   const close = () => setMenu('')
   const quest = r.kind === 'questoes'
+  const short = r.kind === 'erros'
+  const notify = useUI((s) => s.notify)
+  const wrong = !bul && r.status === 'pendente' ? openErrors(data.logs, today()).get(r.topicId)?.count ?? 0 : 0
+  const mix = reviewMix(data, r, wrong)
+  const tick = () => {
+    st.setReviewStatus(r.id, done ? 'pendente' : 'feita')
+    if (!done && wrong) notify(`Revisão feita. Sem o registro das questões, ${wrong === 1 ? 'o erro deste assunto continua' : `os ${wrong} erros deste assunto continuam`} na lista.`)
+  }
   const review = () => bul ? openStudy({ type: 'revisao', subjectId: r.subjectId, reviewId: r.id, bulletinId: r.bulletinId, minutes: reviewMinutes(r, routineOf(data.settings)), note: `Revisão do informativo ${bulletinName(bul)}` }) : openStudy({ type: quest ? 'questoes' : 'revisao', topicId: r.topicId, subjectId: r.subjectId, reviewId: r.id })
   return (
     <div className={'rev-item' + (done ? ' done' : '') + (r.status === 'ignorada' ? ' ignored' : '')}>
       <label className="rev-check" data-tip={done ? 'Voltar para pendente' : 'Marcar como feita, sem registro de estudo'}>
-        <input type="checkbox" checked={done} onChange={() => st.setReviewStatus(r.id, done ? 'pendente' : 'feita')} />
+        <input type="checkbox" checked={done} onChange={tick} />
       </label>
       <div className="grow" style={{ minWidth: 0 }}>
         <div className="row wrap" style={{ gap: 8 }}>
           <b className="rev-title">{bul ? `Informativo ${bulletinName(bul)}` : t?.title ?? '(tópico removido)'}</b>
-          {quest ? <span className="tag ok">Questões do dia seguinte · revisão de 24h</span> : <span className="tag">Revisão de {r.intervalDays} {r.intervalDays === 1 ? 'dia' : 'dias'}</span>}
+          {quest ? <span className="tag ok">Questões do dia seguinte · revisão de 24h</span> : short ? <span className="tag warn">Revisão curta · só os erros</span> : <span className="tag">Revisão de {r.intervalDays} {r.intervalDays === 1 ? 'dia' : 'dias'}</span>}
           {r.status === 'pendente' && <span className="xs muted">{fmtMin(reviewMinutes(r, routineOf(data.settings)))}</span>}
           {r.difficulty && <span className={'tag ' + DIFF[r.difficulty].c}>{DIFF[r.difficulty].l}</span>}
           {late && <span className="tag bad">atrasada {relDays(r.dueDate)}</span>}
         </div>
         <div className="rev-subj" style={{ color: s?.color }}>{s?.name}</div>
         {bul && <a className="small ext" href={bulletinUrl(bul)} target="_blank" rel="noreferrer">Versão resumida no Dizer o Direito <Icon name="external" size={13} /></a>}
+        {wrong > 0 && (
+          <div className="rev-redo">
+            <Icon name="review" size={14} />
+            <span>{short ? 'Refaça' : 'Comece refazendo'} <b>{mix.redo < wrong ? `${mix.redo} dos ${wrong} erros` : wrong === 1 ? '1 erro' : `${wrong} erros`}</b>{mix.fresh > 0 ? <> e complete com {mix.fresh === 1 ? '1 questão nova' : `${mix.fresh} questões novas`}</> : mix.redo < wrong ? '; o resto fica para a próxima' : ''}.</span>
+          </div>
+        )}
         <div className="rev-meta">
           <span><Icon name="calendar" size={13} /> {bul ? 'Lido em' : 'Estudado em'} {fmtDate(r.sourceDate)}</span>
           {srcType && <span className="tag pri">{TYPE_LABEL[srcType]}</span>}
@@ -118,7 +133,7 @@ export function ReviewItem({ r }: { r: Review }) {
       </div>
       {r.status === 'pendente' && (
         <button className="btn sm primary" onClick={review}>
-          <Icon name="play" size={13} /> <span className="hide-m">{quest ? 'Fazer questões' : 'Revisar agora'}</span>
+          <Icon name="play" size={13} /> <span className="hide-m">{quest ? 'Fazer questões' : short ? 'Refazer erros' : 'Revisar agora'}</span>
         </button>
       )}
       <div style={{ position: 'relative' }}>

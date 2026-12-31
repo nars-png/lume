@@ -154,9 +154,11 @@ export const useStore = create<Store>()(
       const put = <C extends Collection>(col: C, item: Data[C][string]) =>
         setState((s) => ({ [col]: { ...s[col], [item.id]: { ...item, updatedAt: now() } } }) as Partial<Store>)
 
+      // a revisão curta de erros não conta no lugar das outras; as outras já incluem os erros
       const closeOlder = (r: Review) =>
+        r.kind !== 'erros' &&
         Object.values(get().reviews).forEach((o) => {
-          if (!o.deleted && o.id !== r.id && o.topicId === r.topicId && o.status === 'pendente' && o.dueDate < r.dueDate) put('reviews', { ...o, status: 'feita', doneAt: r.doneAt ?? today() })
+          if (!o.deleted && o.id !== r.id && o.topicId === r.topicId && o.status === 'pendente' && (o.kind === 'erros' || o.dueDate < r.dueDate)) put('reviews', { ...o, status: 'feita', doneAt: r.doneAt ?? today() })
         })
 
       return {
@@ -273,14 +275,14 @@ export const useStore = create<Store>()(
           }
           const rv = opts?.reviews ?? 'auto'
           if (isNew && l.topicId && rv !== 'no' && (rv === 'yes' || l.type !== 'revisao')) {
-            const pending = Object.values(get().reviews).filter((r) => !r.deleted && r.topicId === l.topicId && r.status === 'pendente')
+            const pending = Object.values(get().reviews).filter((r) => !r.deleted && r.topicId === l.topicId && r.status === 'pendente' && r.kind !== 'erros')
             if (rv === 'yes') pending.forEach((r) => put('reviews', { ...r, deleted: true }))
             if (rv === 'yes' || !pending.length) get().scheduleReviews(l.topicId, l.subjectId, l.date, opts?.intervals)
           }
           // cada dia de teoria pede questões no dia seguinte, mesmo que o assunto já tenha revisões agendadas
           if (isNew && l.topicId && isTheory(l.type) && (opts?.questions ?? routineOf(get().settings).nextDayQuestions)) {
             const due = addDays(l.date, 1)
-            const same = Object.values(get().reviews).find((r) => !r.deleted && r.topicId === l.topicId && r.status === 'pendente' && r.dueDate === due)
+            const same = Object.values(get().reviews).find((r) => !r.deleted && r.topicId === l.topicId && r.status === 'pendente' && r.dueDate === due && r.kind !== 'erros')
             if (same) put('reviews', { ...same, kind: 'questoes' })
             else put('reviews', { id: uid(), updatedAt: now(), topicId: l.topicId, subjectId: l.subjectId, intervalDays: 1, sourceDate: l.date, dueDate: due, status: 'pendente', kind: 'questoes' })
           }
@@ -397,7 +399,7 @@ export const useStore = create<Store>()(
           }
           setState({ goals })
           const prev = p.route ? { ...p.route, prev: undefined } : undefined
-          put('plans', { ...p, route: { ...cfg, id: routeId, start, createdAt: today(), replaced: old.map((g) => g.id), prev } })
+          put('plans', { ...p, route: { ...cfg, id: routeId, start, createdAt: today(), errorsInReviews: true, replaced: old.map((g) => g.id), prev } })
         },
         undoRoute(id) {
           const data = getData()

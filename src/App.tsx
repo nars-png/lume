@@ -12,6 +12,7 @@ import { useSync, useSyncStatus } from './lib/sync'
 import { EDITAIS_FIX, PFN_TEC_FIX, editaisFix, pfnFix } from './lib/editais'
 import { GRAMATICA_FIX, NUCLEO_SEM_DATA_FIX, PAUSA_NUCLEO, PAUSA_NUCLEO_FIX, RELEVANCIA_FIX, RELEVANCIA_UFC_FIX, gramaticaFix, relevanceFix } from './lib/fixes'
 import { today } from './lib/date'
+import { errorReviewChanges } from './lib/errorReviews'
 import { TEC_RELEVANCE, UFC_RELEVANCE } from './lib/relevanceData'
 import Home from './pages/Home'
 import Plans from './pages/Plans'
@@ -36,7 +37,7 @@ const NAV: { p: Page; l: string; i: string; sub: string }[] = [
   { p: 'ciclo', l: 'Ciclo de estudos', i: 'cycle', sub: 'Disciplinas em rodízio, sem depender do dia da semana' },
   { p: 'calendario', l: 'Calendário', i: 'calendar', sub: 'Estudos, revisões, provas e lembretes por dia' },
   { p: 'revisoes', l: 'Revisões', i: 'review', sub: 'Revisões espaçadas agendadas automaticamente' },
-  { p: 'erros', l: 'Caderno de erros', i: 'book', sub: 'Onde você erra, por que erra e o que fazer com isso' },
+  { p: 'erros', l: 'Caderno de erros', i: 'book', sub: 'Onde você erra e por quê. Refazer os erros já faz parte das revisões.' },
   { p: 'informativos', l: 'Informativos', i: 'scale', sub: 'STF e STJ comentados, uma meta por semana' },
   { p: 'historico', l: 'Histórico', i: 'history', sub: 'Todos os seus registros de estudo' },
   { p: 'estatisticas', l: 'Estatísticas', i: 'chart', sub: 'Sua evolução nos estudos' },
@@ -158,6 +159,12 @@ export default function App() {
     const st = useStore.getState()
     st.savePlan(plan)
     st.updateSettings({ fixes: [...(useStore.getState().settings.fixes ?? []), PFN_TEC_FIX] })
+  }, [data, syncState.status, syncState.lastSync])
+
+  // assunto com erros e sem revisão próxima ganha uma revisão curta
+  useEffect(() => {
+    const ready = syncState.status === 'off' || syncState.status === 'signed-out' || !!syncState.lastSync
+    if (ready) errorReviewChanges(data, today()).forEach((r) => useStore.getState().set('reviews', r))
   }, [data, syncState.status, syncState.lastSync])
 
   const navBtn = (n: (typeof NAV)[number]): ReactNode => (

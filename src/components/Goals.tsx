@@ -8,8 +8,8 @@ import { TopicSelect } from './TopicSelect'
 import { addDays, fmtDate, fmtMin, today, weekday, WEEKDAYS } from '../lib/date'
 import { byDateOrder, isPending, isStudyDay, nextStudyDay, pushSchedule, reschedule, rulesOf, studyDayFrom, type Changes, type GoalRules } from '../lib/goals'
 import type { Data, Goal, GoalKind, StudyType } from '../types'
-import { effectiveReviews, reviewsInScope, scopedLogs, type Scope } from '../lib/stats'
-import { freeTime, pendingErrors, planDay, reviewMinutes, routineOf, topicPriority } from '../lib/routine'
+import { effectiveReviews, reviewsInScope, type Scope } from '../lib/stats'
+import { freeTime, planDay, reviewMinutes, routineOf } from '../lib/routine'
 import { MockForm } from './MockForm'
 import { ReviewItem } from '../pages/Reviews'
 import { overdueGoals } from '../lib/goals'
@@ -35,8 +35,7 @@ export function goalsInScope(data: Data, scope: Scope): Goal[] {
 
 /** regras da remarcação com o tempo livre de cada dia, já descontadas as revisões do escopo */
 function rescheduleRules(data: Data, scope: Scope, t: string): GoalRules {
-  const errorCount = pendingErrors(scopedLogs(data, scope), t, () => 0).length
-  return { ...rulesOf(data.settings), today: t, free: freeTime(data, t, { reviews: effectiveReviews(reviewsInScope(data, scope), t), logs: live(data.logs), errorCount }) }
+  return { ...rulesOf(data.settings), today: t, free: freeTime(data, t, { reviews: effectiveReviews(reviewsInScope(data, scope), t), logs: live(data.logs) }) }
 }
 
 export function goalLabel(data: Data, g: Goal): string {
@@ -300,7 +299,7 @@ export function GoalRoutine() {
 
 /**
  * Bloco "Hoje": o que cabe no limite do dia, na ordem do Ritmo do estudo (src/lib/routine.ts):
- * caderno de erros/simulado, questões da teoria de ontem, revisões, metas atrasadas remarcadas e conteúdo novo.
+ * simulado, questões da teoria de ontem, revisões, metas atrasadas remarcadas e conteúdo novo.
  * O que não cabe aparece em "Fica para depois", ainda pendente. Usado no Início e no Ciclo.
  */
 export function TodayPanel() {
@@ -321,8 +320,7 @@ export function TodayPanel() {
   const nextDate = todays.length ? t : goals.find((g) => g.date > t && isPending(g) && !onHold(g))?.date
   const upcoming = !todays.length && nextDate ? goals.filter((g) => g.date === nextDate && !onHold(g)) : []
   const reviews = useMemo(() => effectiveReviews(reviewsInScope(data, scope), t).filter((r) => r.status === 'pendente' && r.dueDate <= t), [data, scope, t])
-  const errors = useMemo(() => pendingErrors(scopedLogs(data, scope), t, topicPriority(data, scope.plan, t)), [data, scope, t])
-  const day = planDay(data, t, { goals: todays, reviews, logs: live(data.logs), plan: scope.plan, errorCount: errors.length })
+  const day = planDay(data, t, { goals: todays, reviews, logs: live(data.logs), plan: scope.plan })
   const rt = routineOf(data.settings)
   const done = todays.filter((g) => g.done)
   const laterMin = day.later.reviews.reduce((a, r) => a + reviewMinutes(r, rt), 0) + day.later.goals.reduce((a, g) => a + g.minutes, 0)
@@ -363,12 +361,12 @@ export function TodayPanel() {
       {day.special.map((s) => (
         <div key={s.kind} className="goal" style={{ borderLeftColor: 'var(--accent)' }}>
           <div className="grow" style={{ minWidth: 0 }}>
-            <span className="tag">{s.kind === 'erros' ? 'Caderno de erros' : 'Simulado da semana'} · {fmtMin(s.minutes)}</span>
+            <span className="tag">Simulado da semana · {fmtMin(s.minutes)}</span>
             <div className="small" style={{ marginTop: 4 }}>
-              {s.kind === 'erros' ? <>{errors.length} {errors.length === 1 ? 'assunto' : 'assuntos'} para refazer, começando por <b>{errors[0]?.topicId ? data.topics[errors[0].topicId]?.title : data.subjects[errors[0]?.subjectId]?.name}</b>.</> : 'Faça o simulado e registre os acertos por disciplina.'}
+              Faça o simulado e registre os acertos por disciplina.
             </div>
           </div>
-          {s.kind === 'erros' ? <button className="btn sm primary" onClick={() => go('erros')}>Abrir</button> : <button className="btn sm primary" onClick={() => setMock(true)}>Registrar</button>}
+          <button className="btn sm primary" onClick={() => setMock(true)}>Registrar</button>
         </div>
       ))}
 

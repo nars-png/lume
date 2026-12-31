@@ -9,7 +9,7 @@ import { Icon } from './Icon'
 import { addDays, fmtDate, today } from '../lib/date'
 import { plansWithTopic } from '../lib/tree'
 import type { ErrorCause, StudyLog, StudyType } from '../types'
-import { isTheory, routineOf, sumErrors } from '../lib/routine'
+import { isTheory, openErrors, questionsIn, reviewMinutes, routineOf, sumErrors } from '../lib/routine'
 import { bulletinGoalOf, bulletinName, isBulletinReading, parseBulletinId } from '../lib/bulletins'
 import { CausePicker } from './CausePicker'
 import { planSubjectOf } from '../lib/stats'
@@ -43,16 +43,19 @@ export function StudyForm() {
   const [type, setType] = useState<StudyType>(pre.type ?? 'teoria')
   const [h, setH] = useState(String(Math.floor((pre.minutes ?? 0) / 60)))
   const [m, setM] = useState(String((pre.minutes ?? 0) % 60))
-  const [qRight, setQRight] = useState(String(pre.qRight ?? ''))
-  const [qTotal, setQTotal] = useState(String(pre.qTotal ?? ''))
+  const [qRight, setQRight] = useState(pre.qRight == null ? '' : String(pre.qRight - (pre.redo?.right ?? 0)))
+  const [qTotal, setQTotal] = useState(pre.qTotal == null ? '' : String(pre.qTotal - (pre.redo?.total ?? 0)))
+  const [redoRight, setRedoRight] = useState(String(pre.redo?.right ?? ''))
+  const [redoTotal, setRedoTotal] = useState(String(pre.redo?.total ?? ''))
   const [pages, setPages] = useState(String(pre.pages ?? ''))
   const [note, setNote] = useState(pre.note ?? '')
   const bulletin = pre.bulletinId ? bulletinName(parseBulletinId(pre.bulletinId)) : null
   const reading = isBulletinReading(pre)
   const topicDone = topicId ? !!data.topics[topicId]?.done : false
   const [markDone, setMarkDone] = useState(false)
+  // a revisão curta de erros não conta como revisão programada
   const pendingRev = topicId
-    ? live(data.reviews).filter((r) => r.topicId === topicId && r.status === 'pendente').sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1))
+    ? live(data.reviews).filter((r) => r.topicId === topicId && r.status === 'pendente' && r.kind !== 'erros').sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1))
     : []
   const [sched, setSched] = useState<boolean | null>(null)
   const schedOn = sched ?? (reading ? bulletinGoalOf(data.settings).reviewOn : (!pendingRev.length && type !== 'revisao' && !pre.routine))
@@ -80,9 +83,20 @@ export function StudyForm() {
   // se o tópico pertence a outra disciplina do catálogo (vínculo entre editais), mantém a disciplina do catálogo no registro
   const sharedWith = topicId ? plansWithTopic(data, topicId) : []
   const minutes = (parseInt(h) || 0) * 60 + (parseInt(m) || 0)
-  const qr = parseInt(qRight) || 0
-  const qt = parseInt(qTotal) || 0
-  const valid = !!subjectId && !!date && !(reading && date > today()) && (minutes > 0 || qt > 0 || (parseInt(pages) || 0) > 0) && qr <= qt
+  // erros do assunto para refazer (ao editar, contam também os que este registro já refez)
+  const open = (topicId && openErrors(data.logs, today()).get(topicId)?.count) || 0
+  const redoOn = !bulletin && (type === 'questoes' || type === 'revisao') && (pre.redo && topicId === pre.topicId ? true : !pre.id && open > 0)
+  const rr = redoOn ? parseInt(redoRight) || 0 : 0
+  const rt = redoOn ? parseInt(redoTotal) || 0 : 0
+  const redoMax = pre.id ? Infinity : open
+  const rev = pre.reviewId ? data.reviews[pre.reviewId] : undefined
+  const target = questionsIn(rev ? reviewMinutes(rev, routineOf(data.settings)) : routineOf(data.settings).reviewMin)
+  const fresh = rev?.kind === 'erros' ? 0 : target - Math.min(open, target)
+  const nr = parseInt(qRight) || 0
+  const nt = parseInt(qTotal) || 0
+  const qr = nr + rr
+  const qt = nt + rt
+  const valid = !!subjectId && !!date && !(reading && date > today()) && (minutes > 0 || qt > 0 || (parseInt(pages) || 0) > 0) && nr <= nt && rr <= rt && rt <= redoMax
   const wrong = Math.max(0, qt - qr)
   const errorsOver = sumErrors(errors) > wrong
 
@@ -91,10 +105,11 @@ export function StudyForm() {
     const realSubject = topicId ? data.topics[topicId]?.subjectId ?? subjectId : subjectId
     const met = pre.id ? [] : goalsMetBy(data, { topicId, type, minutes, goalId: pre.goalId })
     saveLog(
-      { id: pre.id, date, subjectId: realSubject, topicId, type, minutes, qRight: qr, qTotal: qt, pages: parseInt(pages) || 0, note, reviewId: pre.reviewId ?? (revCandidate && markRev ? revCandidate.id : undefined), goalId: pre.goalId, routine: pre.routine, bulletinId: pre.bulletinId, createdAt: pre.createdAt, errors: sumErrors(errors) ? errors : undefined },
+      { id: pre.id, date, subjectId: realSubject, topicId, type, minutes, qRight: qr, qTotal: qt, pages: parseInt(pages) || 0, note, reviewId: pre.reviewId ?? (revCandidate && markRev ? revCandidate.id : undefined), goalId: pre.goalId, routine: pre.routine, bulletinId: pre.bulletinId, createdAt: pre.createdAt, errors: sumErrors(errors) ? errors : undefined, redo: rt ? { right: rr, total: rt } : undefined },
       { markDone, reviews: pre.id || !topicId || !schedOn || !ivs.length ? 'no' : 'yes', intervals: ivs, questions: nextDay && askQ, bulletinReviews: reading && schedOn ? ivs : [] }
     )
-    notify(reading ? `Informativo ${bulletin} lido em ${fmtDate(date)}.` : met.length ? `Estudo registrado. Também cumpriu a meta deste assunto no plano ${met.map((g) => data.plans[g.planId!]?.name).join(' e ')}.` : sharedWith.length > 1 ? `Estudo registrado. Contou para ${sharedWith.length} planos.` : 'Estudo registrado.')
+    const left = redoOn && !pre.id ? open - rr + nt - nr : 0
+    notify(reading ? `Informativo ${bulletin} lido em ${fmtDate(date)}.` : rt && !pre.id ? !rr ? `Estudo registrado. Os erros voltam na próxima revisão.` : `Estudo registrado. ${rr === 1 ? '1 erro saiu' : `${rr} erros saíram`} da lista${left ? ` e ${left} ${left === 1 ? 'fica' : 'ficam'} para a próxima revisão` : ''}.` : met.length ? `Estudo registrado. Também cumpriu a meta deste assunto no plano ${met.map((g) => data.plans[g.planId!]?.name).join(' e ')}.` : sharedWith.length > 1 ? `Estudo registrado. Contou para ${sharedWith.length} planos.` : 'Estudo registrado.')
     close()
   }
 
@@ -204,6 +219,22 @@ export function StudyForm() {
           )}
         </div>
       )}
+      {redoOn && (
+        <div className="redo-box">
+          <div className="grow small">
+            <b>Erros para refazer</b>
+            {!pre.id && <div className="muted">{open === 1 ? 'Há 1 erro deste assunto na lista.' : `Há ${open} erros deste assunto na lista.`} {open > target ? `Refaça ${target} agora; o resto fica para a próxima revisão.` : fresh > 0 ? `Refaça ${open === 1 ? 'esse' : 'todos'} e complete com ${fresh === 1 ? '1 questão nova' : `${fresh} questões novas`}.` : 'Nesta revisão curta, só os erros.'} O que acertar sai da lista.</div>}
+          </div>
+          <label className="field">
+            <span>Refeitos (acertos / total)</span>
+            <div className="row">
+              <input className="in" inputMode="numeric" value={redoRight} placeholder="0" onChange={(e) => setRedoRight(e.target.value.replace(/\D/g, ''))} aria-label="erros acertados agora" />
+              <span className="muted">/</span>
+              <input className="in" inputMode="numeric" value={redoTotal} placeholder={pre.id ? '0' : String(Math.min(open, target))} onChange={(e) => setRedoTotal(e.target.value.replace(/\D/g, ''))} aria-label="erros refeitos" />
+            </div>
+          </label>
+        </div>
+      )}
       <div className="grid g3">
         <label className="field">
           <span>Tempo</span>
@@ -215,7 +246,7 @@ export function StudyForm() {
           </div>
         </label>
         <label className="field">
-          <span>Questões (acertos / total)</span>
+          <span>{redoOn ? 'Novas (acertos / total)' : 'Questões (acertos / total)'}</span>
           <div className="row">
             <input className="in" inputMode="numeric" value={qRight} placeholder="0" onChange={(e) => setQRight(e.target.value.replace(/\D/g, ''))} />
             <span className="muted">/</span>
@@ -227,7 +258,8 @@ export function StudyForm() {
           <input className="in" inputMode="numeric" value={pages} placeholder="0" onChange={(e) => setPages(e.target.value.replace(/\D/g, ''))} />
         </label>
       </div>
-      {qr > qt && <div className="small" style={{ color: 'var(--bad)' }}>Os acertos não podem passar do total de questões.</div>}
+      {rt > redoMax && <div className="small" style={{ color: 'var(--bad)' }}>Só há {open} {open === 1 ? 'erro' : 'erros'} deste assunto para refazer. As outras entram em questões novas.</div>}
+      {(nr > nt || rr > rt) && <div className="small" style={{ color: 'var(--bad)' }}>Os acertos não podem passar do total de questões.</div>}
       {wrong > 0 && <CausePicker wrong={wrong} value={errors} onChange={setErrors} />}
       <label className="field">
         <span>Comentário</span>
