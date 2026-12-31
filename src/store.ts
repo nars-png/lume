@@ -486,5 +486,8 @@ export function mergeData(a: Data, b: Data): Data {
     ;(out as unknown as Record<string, unknown>)[c] = merged
   }
   out.settings = (b.settings?.updatedAt ?? 0) > (a.settings?.updatedAt ?? 0) ? b.settings : a.settings
+  // a data do backup anda separada: salvar uma cópia não pode fazer ajustes antigos de um aparelho vencerem os novos
+  const last = [a.settings?.lastBackup, b.settings?.lastBackup].filter((x) => !!x).sort().at(-1)
+  if (last && out.settings.lastBackup !== last) out.settings = { ...out.settings, lastBackup: last }
   return out
 }

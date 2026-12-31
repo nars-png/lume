@@ -5,9 +5,11 @@ import { useUI } from '../uiStore'
 import { Icon } from '../components/Icon'
 import { Bar, Empty } from '../components/ui'
 import { MockForm } from '../components/MockForm'
+import { CauseReview } from '../components/CauseReview'
+import { Picker } from '../components/Picker'
 import { effectiveReviews, scopedLogs, totals } from '../lib/stats'
 import { addDays, fmtDate, today } from '../lib/date'
-import { CAUSE, causeSummary, errorsByTopic, openErrors, type PendingError } from '../lib/routine'
+import { CAUSE, MIN_CLASSIFIED, causeGroups, causeSummary, errorsBySubject, errorsByTopic, openErrors, unmarked, type PendingError } from '../lib/routine'
 
 const PERIODS = [{ k: 7, l: '7 dias' }, { k: 30, l: '30 dias' }, { k: 90, l: '90 dias' }, { k: 0, l: 'Tudo' }]
 const SHOWN = 8
@@ -19,10 +21,20 @@ export default function Errors() {
   const [period, setPeriod] = useState(30)
   const [all, setAll] = useState(false)
   const [mock, setMock] = useState(false)
+  const [marking, setMarking] = useState(false)
+  const [subj, setSubj] = useState<string | null>(null)
   const t = today()
   const logs = useMemo(() => scopedLogs(data, scope), [data, scope])
-  const inPeriod = logs.filter((l) => (!period || l.date > addDays(t, -period)) && l.date <= t)
+  const allInPeriod = logs.filter((l) => (!period || l.date > addDays(t, -period)) && l.date <= t)
+  const subjects = errorsBySubject(allInPeriod)
+  // a disciplina escolhida sai do filtro se não tiver erros no período ou no plano aberto
+  const only = subj && subjects.some((s) => s.subjectId === subj) ? subj : null
+  const inPeriod = only ? allInPeriod.filter((l) => l.subjectId === only) : allInPeriod
+  const before = period ? logs.filter((l) => l.date <= addDays(t, -period) && l.date > addDays(t, -2 * period) && (!only || l.subjectId === only)) : []
   const sum = causeSummary(inPeriod)
+  const groups = causeGroups(sum, causeSummary(before))
+  const top = sum.causes[0]
+  const noCause = inPeriod.filter((l) => unmarked(l) > 0)
   const topics = errorsByTopic(inPeriod)
   const shown = all ? topics : topics.slice(0, SHOWN)
   const open = openErrors(data.logs, t)
@@ -72,7 +84,49 @@ export default function Errors() {
 
   return (
     <div className="stack">
-      <div className="row"><div className="tabs">{PERIODS.map((p) => <button key={p.k} className={period === p.k ? 'on' : ''} onClick={() => setPeriod(p.k)}>{p.l}</button>)}</div></div>
+      <div className="row wrap">
+        <div className="tabs">{PERIODS.map((p) => <button key={p.k} className={period === p.k ? 'on' : ''} onClick={() => setPeriod(p.k)}>{p.l}</button>)}</div>
+        {(subjects.length > 1 || only) && (
+          <div style={{ width: 250 }}>
+            <Picker value={only} options={subjects.map((s) => ({ value: s.subjectId, label: data.subjects[s.subjectId]?.name ?? '(disciplina removida)' }))} onChange={setSubj} placeholder="Todas as disciplinas" emptyLabel="Todas as disciplinas" searchPlaceholder="Buscar disciplina" ariaLabel="Disciplina" />
+          </div>
+        )}
+      </div>
+
+      <div className="card">
+        <div className="card-h">
+          <span className="label">De onde vêm seus erros{only && ` · ${data.subjects[only]?.name}`}</span>
+          {sum.wrong > 0 && <span className="small muted">{sum.classified} de {sum.wrong} {sum.wrong === 1 ? 'erro' : 'erros'} com motivo</span>}
+        </div>
+        {sum.classified > 0 ? (
+          <>
+            <div className="why">
+              {groups.map((g) => (
+                <section key={g.v}>
+                  <div className="why-pct">{g.pct}%</div>
+                  <b className="small">{g.l}</b>
+                  <div className="xs muted">
+                    {g.n} {g.n === 1 ? 'erro' : 'erros'}
+                    {g.delta != null && ` · ${g.delta === 0 ? 'igual aos' : `${Math.abs(g.delta)} ${Math.abs(g.delta) === 1 ? 'ponto' : 'pontos'} ${g.delta > 0 ? 'a mais' : 'a menos'} que nos`} ${period} dias anteriores`}
+                  </div>
+                  {g.causes.map((c) => (
+                    <div key={c.v} className="why-row">
+                      <div className="row between small"><span>{CAUSE[c.v].l}</span><span><b>{c.pct}%</b> <span className="muted">({c.n})</span></span></div>
+                      <Bar pct={c.pct} kind="accent" />
+                    </div>
+                  ))}
+                </section>
+              ))}
+            </div>
+            <div className="shared-note" style={{ marginTop: 14 }}><Icon name="target" size={16} /><span><b>O que mais pesa: {CAUSE[top.v].l.toLowerCase()}.</b> {CAUSE[top.v].fix}</span></div>
+            {sum.classified < MIN_CLASSIFIED && <div className="xs muted" style={{ marginTop: 8 }}>Ainda são poucos erros marcados, então as porcentagens mudam bastante a cada registro.</div>}
+          </>
+        ) : (
+          <div className="small muted">{sum.wrong ? 'Nenhum erro do período tem o motivo marcado. Marque os que você lembra para ver a porcentagem de cada um.' : 'Nenhuma questão errada no período.'}</div>
+        )}
+        {noCause.length > 0 && <button className="btn sm mt" onClick={() => setMarking(true)}><Icon name="edit" size={14} /> Marcar os motivos que faltam ({noCause.reduce((a, l) => a + unmarked(l), 0)})</button>}
+      </div>
+
       <div className="grid g-main">
         <div className="card">
           <div className="card-h">
@@ -94,17 +148,20 @@ export default function Errors() {
         </div>
         <div className="stack">
           <div className="card">
-            <div className="card-h"><span className="label">Por que errei</span></div>
-            {sum.causes.map((c) => (
-              <div key={c.v} style={{ marginBottom: 10 }}>
-                <div className="row between small"><span>{CAUSE[c.v].l}</span><b>{c.n} · {c.pct}%</b></div>
-                <Bar pct={c.pct} kind="accent" />
-              </div>
-            ))}
-            {sum.causes.length > 0 && <div className="shared-note"><Icon name="target" size={16} /><span><b>Ajuste:</b> {CAUSE[sum.causes[0].v].fix}</span></div>}
-            <div className="xs muted" style={{ marginTop: 8 }}>
-              {!sum.wrong ? 'Nenhuma questão errada no período.' : sum.classified ? `${sum.classified} de ${sum.wrong} erros com motivo marcado.` : `${sum.wrong} erros no período, nenhum com motivo marcado. Ao registrar questões, marque em “Por que errei?”.`}
-            </div>
+            <div className="card-h"><span className="label">Erros por disciplina</span></div>
+            {subjects.map((x) => {
+              const s = data.subjects[x.subjectId]
+              const pct = Math.round((100 * x.wrong) / x.total)
+              const on = only === x.subjectId
+              return (
+                <button key={x.subjectId} className={'why-subj' + (on ? ' on' : '')} aria-pressed={on} title={on ? 'Voltar a todas as disciplinas' : 'Ver só esta disciplina'} onClick={() => setSubj(on ? null : x.subjectId)}>
+                  <div className="row between small"><span><span className="dot" style={{ background: s?.color }} /> {s?.name ?? '(disciplina removida)'}</span><b>{pct}%</b></div>
+                  <Bar pct={pct} kind="accent" />
+                  <div className="xs muted">errou {x.wrong} de {x.total}{x.causes[0] && <> · principal motivo: {CAUSE[x.causes[0].v].short.toLowerCase()} ({x.causes[0].pct}%)</>}</div>
+                </button>
+              )
+            })}
+            {!subjects.length && <div className="small muted">Nenhuma questão errada no período.</div>}
           </div>
           <div className="card">
             <div className="card-h">
@@ -121,6 +178,7 @@ export default function Errors() {
           </div>
         </div>
       </div>
+      {marking && <CauseReview logs={noCause} onClose={() => setMarking(false)} />}
       {mock && <MockForm onClose={() => setMock(false)} />}
     </div>
   )

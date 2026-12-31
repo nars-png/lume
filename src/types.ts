@@ -140,8 +140,8 @@ export interface Plan extends Base {
 
 export type StudyType = 'teoria' | 'questoes' | 'revisao' | 'leitura' | 'videoaula'
 
-/** por que errou a questão */
-export type ErrorCause = 'lei' | 'juris' | 'teoria' | 'memoria' | 'atencao'
+/** por que errou a questão. 'atencao' juntava leitura e pegadinha até dez/2026: fica nos registros antigos, mas não é mais oferecido. */
+export type ErrorCause = 'lei' | 'juris' | 'teoria' | 'memoria' | 'leitura' | 'pegadinha' | 'atencao'
 
 export interface StudyLog extends Base {
   date: string // YYYY-MM-DD
@@ -330,6 +330,8 @@ export interface Settings {
   fixes?: string[]
   /** desempenho mínimo desejado nas questões (%), usado no filtro do edital (padrão 70) */
   minScore?: number
+  /** dia do último backup salvo, em qualquer aparelho (YYYY-MM-DD) */
+  lastBackup?: string
 }
 
 export interface Data {

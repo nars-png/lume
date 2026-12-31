@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useUI } from '../uiStore'
 import Consistency from './Consistency'
+import { BalancePage } from '../components/Balance'
 import Thermometer from './Thermometer'
 import { BarChart, Bar as RBar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell, CartesianGrid, ComposedChart, Legend } from 'recharts'
 import { useColors, useScope } from '../hooks'
@@ -26,9 +27,10 @@ export default function Stats() {
       <div className="tabs" style={{ alignSelf: 'flex-start' }}>
         <button className={tab === 'desempenho' ? 'on' : ''} onClick={() => setTab('desempenho')}>Desempenho</button>
         <button className={tab === 'constancia' ? 'on' : ''} onClick={() => setTab('constancia')}>Constância</button>
+        <button className={tab === 'semana' ? 'on' : ''} onClick={() => setTab('semana')}>Balanço da semana</button>
         <button className={tab === 'termometro' ? 'on' : ''} onClick={() => setTab('termometro')}>Termômetro</button>
       </div>
-      {tab === 'constancia' ? <Consistency /> : tab === 'termometro' ? <Thermometer /> : <Performance />}
+      {tab === 'constancia' ? <Consistency /> : tab === 'semana' ? <BalancePage /> : tab === 'termometro' ? <Thermometer /> : <Performance />}
     </div>
   )
 }

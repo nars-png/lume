@@ -110,7 +110,7 @@ export function MockForm({ onClose, preset }: { onClose: () => void; preset?: { 
       </div>
       {wrongRow && <div className="small" style={{ color: 'var(--bad)' }}>Os acertos não podem passar do total de questões.</div>}
       <label className="field"><span>Qual simulado</span><input className="in" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ex.: TEC, 40 questões FGV" /></label>
-      <div className="xs muted">Salvo em {fmtDate(date)} como um registro por disciplina. {!preset && 'A lista fica guardada para o próximo simulado. '}Depois, no Histórico, você pode editar cada um e marcar por que errou.</div>
+      <div className="xs muted">Salvo em {fmtDate(date, true)} como um registro por disciplina. {!preset && 'A lista fica guardada para o próximo simulado. '}Depois, no Histórico, você pode editar cada um e marcar por que errou.</div>
     </Modal>
   )
 }

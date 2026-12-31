@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Data, Goal, Plan, Review, StudyLog } from '../types'
 import { emptyData, live, useStore } from '../store'
-import { causeSummary, errorsByTopic, freeTime, openErrors, planDay, topicPriority } from './routine'
+import { causeGroups, causeSummary, errorsBySubject, errorsByTopic, freeTime, openErrors, planDay, topicPriority } from './routine'
 import { morningMessage } from './notify'
 
 const TUE = '2026-12-22'
@@ -106,6 +106,16 @@ describe('caderno de erros', () => {
   })
   it('a sessão do antigo caderno de sábado continua zerando o assunto', () => {
     expect(open(...logs, log('c', { date: '2026-12-20', topicId: 'pouco', qRight: 4, qTotal: 5, routine: 'erros' })).get('pouco')!.count).toBe(1)
+  })
+  it('reúne os motivos em três origens; o motivo antigo de atenção conta em leitura da questão', () => {
+    const now = causeSummary([log('x', { qRight: 0, qTotal: 12, errors: { lei: 3, juris: 3, leitura: 2, pegadinha: 1, atencao: 1 } })])
+    const before = causeSummary([log('y', { qRight: 0, qTotal: 10, errors: { lei: 4, atencao: 6 } })])
+    expect(causeGroups(now, before).map((g) => [g.v, g.n, g.pct, g.delta])).toEqual([['fonte', 6, 60, 20], ['conteudo', 0, 0, 0], ['questao', 4, 40, -20]])
+    expect(causeGroups(now, causeSummary(logs))[0].delta).toBeNull()
+  })
+  it('soma por disciplina, as que têm mais erros primeiro', () => {
+    const o = log('o', { subjectId: 'z', qRight: 0, qTotal: 8, errors: { lei: 1 } })
+    expect(errorsBySubject([...logs, o, log('ok', { subjectId: 'w', qRight: 5, qTotal: 5 })]).map((x) => [x.subjectId, x.wrong, x.total, x.classified])).toEqual([['z', 8, 8, 1], ['s', 7, 20, 5]])
   })
   it('resume os motivos', () => {
     expect(causeSummary(logs)).toMatchObject({ wrong: 7, classified: 5, causes: [{ v: 'lei', n: 3, pct: 60 }, { v: 'juris', n: 2, pct: 40 }] })

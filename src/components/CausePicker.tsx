@@ -18,12 +18,12 @@ export function CausePicker({ wrong, value, onChange }: { wrong: number; value: 
           {left < 0 ? `${-left} a mais que os erros` : left ? `${left} de ${wrong} sem motivo` : 'Tudo classificado'}
         </span>
       </div>
-      {CAUSES.map((c) => (
+      {CAUSES.filter((c) => !c.old || value[c.v]).map((c) => (
         <div key={c.v} className="cause">
           <span className="grow small">{c.l}</span>
           <button type="button" className="btn sm" disabled={!value[c.v]} onClick={() => step(c.v, -1)} aria-label={`Menos: ${c.l}`}>−</button>
           <b>{value[c.v] ?? 0}</b>
-          <button type="button" className="btn sm" disabled={left <= 0} onClick={() => step(c.v, 1)} aria-label={`Mais: ${c.l}`}>+</button>
+          <button type="button" className="btn sm" disabled={left <= 0 || c.old} onClick={() => step(c.v, 1)} aria-label={`Mais: ${c.l}`}>+</button>
         </div>
       ))}
     </div>
