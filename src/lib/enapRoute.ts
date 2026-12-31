@@ -3,7 +3,7 @@ import type { Data, ID, Plan, RouteConfig } from '../types'
 import { ENAP } from './editaisData'
 import { defaultRoute } from './route'
 
-const START = '2027-01-04'
+export const ENAP_START = '2027-01-04'
 /** a última semana fica só para revisões */
 const LAST = '2027-03-13'
 
@@ -24,7 +24,7 @@ export function suggestedRoute(data: Data, plan: Plan, t: string): { cfg: RouteC
   return {
     // 2h para a UFC e 2h para o ENAP, combinado com ela em 31/12/2026
     dayLimit: 240,
-    start: t > START ? t : START,
+    start: t > ENAP_START ? t : ENAP_START,
     cfg: {
       ...defaultRoute(data, plan, 'personalizada'),
       first: plan.subjects.map((s) => s.subjectId),

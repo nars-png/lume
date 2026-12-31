@@ -11,6 +11,7 @@ import { cycleProgress } from './Cycle'
 import { TodayPanel, goalsInScope } from '../components/Goals'
 import { RemindersCard } from '../components/Reminders'
 import { BulletinCard } from '../components/Bulletins'
+import { AwardsCard } from '../components/Challenges'
 import { SundayBalance } from '../components/Balance'
 import { BackupNotice } from '../components/Backup'
 import { isSunday } from '../lib/balance'
@@ -198,6 +199,7 @@ export default function Home() {
             <div style={{ marginTop: 6 }}><Bar pct={target.questions ? (100 * week.qTotal) / target.questions : 0} kind="accent" /></div>
             {weeklyOpen && <WeeklyGoalsModal settings={data.settings} auto={autoTarget} onClose={() => setWeeklyOpen(false)} />}
           </div>
+          <AwardsCard />
           <div className="card">
             <span className="label">Disciplinas na semana</span>
             <div className="mt">
