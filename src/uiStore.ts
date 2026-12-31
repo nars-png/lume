@@ -5,14 +5,16 @@ export type Page = 'inicio' | 'planos' | 'cargos' | 'edital' | 'catalogo' | 'cic
 
 export type StudyPrefill = Partial<StudyLog>
 
+export type StatsTab = 'desempenho' | 'constancia' | 'balanco'
+
 interface UI {
   page: Page
   go(p: Page): void
   study: StudyPrefill | null
   openStudy(p?: StudyPrefill): void
   closeStudy(): void
-  statsTab: 'desempenho' | 'constancia'
-  setStatsTab(t: 'desempenho' | 'constancia'): void
+  statsTab: StatsTab
+  setStatsTab(t: StatsTab): void
   awardsTab: 'medalhas' | 'desafios'
   setAwardsTab(t: 'medalhas' | 'desafios'): void
   toast: string | null

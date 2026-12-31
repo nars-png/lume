@@ -4,6 +4,7 @@
 import type { Data, StudyLog } from '../types'
 import { addDays, diffDays, parseISO, startOfWeek } from './date'
 import { completedChallenges } from './challenges'
+import { LATE_OK } from './report'
 
 export type FamilyId = 'primeira' | 'recomeco' | 'semanas' | 'sequencia' | 'revisoes' | 'erros' | 'simulados' | 'corte' | 'virada' | 'acertos' | 'dominio' | 'informativos' | 'desafios'
 
@@ -21,8 +22,6 @@ export interface Family {
 
 /** faltar um dia de estudo na semana não apaga a semana */
 export const WEEK_SLACK = 1
-/** revisão feita até tantos dias depois da data ainda está em dia (cobre o domingo de folga) */
-export const REVIEW_GRACE = 2
 /** simulado menor que isso não vale para a nota de corte */
 const MOCK_MIN = 30
 
@@ -149,7 +148,7 @@ function tracks(data: Data, t: string): Record<FamilyId, Track> {
   // fazer uma revisão dá baixa nas mais antigas do mesmo assunto: conta uma por assunto e dia
   const onTime = new Map<string, string>()
   for (const r of Object.values(data.reviews)) {
-    if (r.deleted || r.status !== 'feita' || !r.doneAt || r.doneAt > t || diffDays(r.doneAt, r.dueDate) > REVIEW_GRACE) continue
+    if (r.deleted || r.status !== 'feita' || !r.doneAt || r.doneAt > t || diffDays(r.doneAt, r.dueDate) > LATE_OK) continue
     onTime.set(`${r.topicId} ${r.doneAt}`, r.doneAt)
   }
 

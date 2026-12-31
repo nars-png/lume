@@ -26,12 +26,21 @@ export const routineOf = (s: Settings): Routine => ({ ...DEFAULT_ROUTINE, ...(s.
 /** tipos de estudo que pedem questões no dia seguinte */
 export const isTheory = (t: StudyType) => t === 'teoria' || t === 'leitura' || t === 'videoaula'
 
-export const CAUSES: { v: ErrorCause; l: string; short: string; fix: string }[] = [
-  { v: 'lei', l: 'Faltou a letra da lei', short: 'Lei', fix: 'Leia no Planalto os artigos cobrados nas questões erradas antes da próxima revisão.' },
-  { v: 'juris', l: 'Faltou jurisprudência', short: 'Jurisprudência', fix: 'Leia as súmulas e os julgados citados nos comentários e leve as teses para o Anki.' },
-  { v: 'teoria', l: 'Não entendi a teoria', short: 'Teoria', fix: 'Volte ao ponto no PDF (ou numa aula curta) antes de fazer mais questões.' },
-  { v: 'memoria', l: 'Eu sabia, mas esqueci', short: 'Esquecimento', fix: 'Crie cartões no Anki e não pule a próxima revisão deste assunto.' },
-  { v: 'atencao', l: 'Li errado ou caí na pegadinha', short: 'Atenção', fix: 'Resolva mais devagar, marcando o comando da questão e as palavras absolutas.' },
+export type CauseGroup = 'fonte' | 'conteudo' | 'questao'
+export const CAUSE_GROUPS: { v: CauseGroup; l: string }[] = [
+  { v: 'fonte', l: 'Faltou ler lei ou jurisprudência' },
+  { v: 'conteudo', l: 'Teoria ou memória' },
+  { v: 'questao', l: 'Leitura da questão' },
+]
+
+export const CAUSES: { v: ErrorCause; g: CauseGroup; l: string; short: string; fix: string; old?: boolean }[] = [
+  { v: 'lei', g: 'fonte', l: 'Faltou a letra da lei', short: 'Lei', fix: 'Leia no Planalto os artigos cobrados nas questões erradas antes da próxima revisão.' },
+  { v: 'juris', g: 'fonte', l: 'Faltou jurisprudência', short: 'Jurisprudência', fix: 'Leia as súmulas e os julgados citados nos comentários e leve as teses para o Anki.' },
+  { v: 'teoria', g: 'conteudo', l: 'Não entendi a teoria', short: 'Teoria', fix: 'Volte ao ponto no PDF (ou numa aula curta) antes de fazer mais questões.' },
+  { v: 'memoria', g: 'conteudo', l: 'Eu sabia, mas esqueci', short: 'Esquecimento', fix: 'Crie cartões no Anki e não pule a próxima revisão deste assunto.' },
+  { v: 'leitura', g: 'questao', l: 'Li errado', short: 'Leitura', fix: 'Leia o comando antes das alternativas e marque o que a questão pede (“exceto”, “incorreta”).' },
+  { v: 'pegadinha', g: 'questao', l: 'Caí na pegadinha', short: 'Pegadinha', fix: 'Desconfie de palavras absolutas (sempre, nunca, somente) e anote a troca que enganou você.' },
+  { v: 'atencao', g: 'questao', l: 'Li errado ou pegadinha (registro antigo)', short: 'Leitura ou pegadinha', fix: 'Resolva mais devagar, marcando o comando da questão e as palavras absolutas.', old: true },
 ]
 export const CAUSE = Object.fromEntries(CAUSES.map((c) => [c.v, c])) as Record<ErrorCause, (typeof CAUSES)[number]>
 
@@ -178,6 +187,46 @@ export function causeSummary(logs: StudyLog[]): CauseSummary {
     .sort((a, b) => b.n - a.n)
   return { wrong, classified, causes }
 }
+
+export interface GroupShare {
+  v: CauseGroup
+  l: string
+  n: number
+  pct: number
+  /** diferença, em pontos, para o período anterior; null = poucos erros marcados para comparar */
+  delta: number | null
+  causes: CauseSummary['causes']
+}
+
+/** com menos erros marcados que isso, a % ainda muda muito */
+export const MIN_CLASSIFIED = 10
+
+/** os motivos reunidos em três origens, na ordem fixa de CAUSE_GROUPS */
+export function causeGroups(sum: CauseSummary, before?: CauseSummary): GroupShare[] {
+  const of = (x: CauseSummary, g: CauseGroup) => x.causes.filter((c) => CAUSE[c.v].g === g)
+  const share = (x: CauseSummary, g: CauseGroup) => (x.classified ? (100 * of(x, g).reduce((a, c) => a + c.n, 0)) / x.classified : 0)
+  const compare = !!before && before.classified >= MIN_CLASSIFIED && sum.classified >= MIN_CLASSIFIED
+  return CAUSE_GROUPS.map((g) => ({
+    ...g,
+    n: of(sum, g.v).reduce((a, c) => a + c.n, 0),
+    pct: Math.round(share(sum, g.v)),
+    delta: compare ? Math.round(share(sum, g.v) - share(before, g.v)) : null,
+    causes: of(sum, g.v),
+  }))
+}
+
+/** questões erradas por disciplina, das que têm mais erros para as que têm menos */
+export function errorsBySubject(logs: StudyLog[]): (CauseSummary & { subjectId: ID; total: number })[] {
+  const by = new Map<ID, StudyLog[]>()
+  for (const l of logs) if (!l.deleted && l.qTotal > 0) by.set(l.subjectId, [...(by.get(l.subjectId) ?? []), l])
+  return [...by]
+    .map(([subjectId, ls]) => ({ subjectId, total: ls.reduce((a, l) => a + l.qTotal, 0), ...causeSummary(ls) }))
+    .filter((x) => x.wrong > 0)
+    .sort((a, b) => b.wrong - a.wrong || b.wrong / b.total - a.wrong / a.total)
+}
+
+/** erros deste registro ainda sem motivo */
+export const unmarked = (l: StudyLog) => Math.max(0, l.qTotal - l.qRight - sumErrors(l.errors))
 
 export interface DayPlan {
   /** limite do dia, em minutos */

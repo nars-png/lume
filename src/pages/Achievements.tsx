@@ -46,7 +46,7 @@ function Medals() {
           <div className="card-h"><span className="label">Sua estante</span><span className="small muted"><b>{earned.length}</b> de {totalMedals} luzes acesas</span></div>
           {earned.length ? (
             <div className="shelf">
-              {earned.slice(0, 6).map((m) => (
+              {earned.slice(0, 12).map((m) => (
                 <button key={m.id} onClick={() => setOpen(m.family.id)} aria-label={`${m.family.name}, ${targetText(m.family, m.target)}, ${fmtDate(m.date, true)}`}>
                   <MedalArt id={m.family.id} level={m.level} rays={m.family.levels.length} plate={plateText(m.family.id, m.target, m.family.percent)} size={84} />
                   <span className="xs muted">{fmtDate(m.date, true)}</span>

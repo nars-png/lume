@@ -10,6 +10,7 @@ import { PALETTES, type PaletteId } from '../themes'
 import { pushSupported, permission, thisDevice, deviceId, enablePush, disablePush, updateHours, showNow, VAPID_PUBLIC_KEY } from '../lib/push'
 import { morningMessage, eveningMessage } from '../lib/notify'
 import { Picker } from '../components/Picker'
+import { LastBackup, saveBackup } from '../components/Backup'
 
 const MORNING_HOURS = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
 const EVENING_HOURS = [15, 16, 17, 18, 19, 20, 21, 22, 23]
@@ -171,13 +172,6 @@ export default function SettingsPage() {
     }
   }
 
-  function exportJson() {
-    const blob = new Blob([JSON.stringify(getData(), null, 1)], { type: 'application/json' })
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = `lume-backup-${today()}.json`
-    a.click()
-  }
   function importJson(f: File) {
     f.text().then((txt) => {
       try {
@@ -251,9 +245,9 @@ export default function SettingsPage() {
 
       <div className="card">
         <h2 className="mb">Backup</h2>
-        <div className="small muted mb">Funciona com ou sem conta. Guarde uma cópia de vez em quando.</div>
+        <div className="small muted mb">Funciona com ou sem conta. O Início avisa quando passar 7 dias sem uma cópia. <LastBackup /></div>
         <div className="row wrap">
-          <button className="btn" onClick={exportJson}><Icon name="download" size={15} /> Baixar backup (.json)</button>
+          <button className="btn" onClick={saveBackup}><Icon name="download" size={15} /> Baixar backup (.json)</button>
           <label className="btn"><Icon name="upload" size={15} /> Importar backup<input type="file" accept="application/json" hidden onChange={(e) => e.target.files?.[0] && importJson(e.target.files[0])} /></label>
         </div>
       </div>
