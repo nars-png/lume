@@ -893,3 +893,31 @@ b.rep-name { display: inline-block; }
   .rep-row > [data-l]::before { content: attr(data-l) ': '; color: var(--muted); }
 }
 .rep-title { font-size: 1.2rem; font-weight: 500; }
+
+/* termômetro */
+.thermo-v { font-size: 2rem; font-weight: 700; line-height: 1.2; margin-bottom: 4px; }
+.thermo-v small { font-size: 0.95rem; font-weight: 400; color: var(--muted); }
+.thermo { position: relative; padding-top: 34px; margin-top: 8px; }
+.thermo .mark { position: absolute; top: 8px; transform: translateX(-50%); font-size: 0.76rem; font-weight: 600; white-space: nowrap; }
+.tube { position: relative; height: 18px; border-radius: 99px; background: var(--soft); }
+.tube i { position: absolute; top: 0; bottom: 0; border-radius: 99px; background: var(--primary); }
+.tube i.cedo { background: color-mix(in srgb, var(--primary) 40%, var(--soft)); }
+.tube i.acima { background: var(--ok); }
+.tube i.abaixo { background: var(--bad); }
+.tube u { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 2px var(--card); }
+.thermo .ends { display: flex; justify-content: space-between; margin-top: 6px; }
+.recipe { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 18px; margin: 10px 0; }
+.recipe > div { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.tips { margin: 8px 0 12px; padding-left: 18px; display: grid; gap: 5px; }
+@media (max-width: 820px) { .recipe { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 820px) { table.thermo-t th, table.thermo-t td { padding: 9px 10px; } table.thermo-t { font-size: 0.86rem; } }
+
+table.thermo-t th.num { text-align: right; }
+.thermo.plain { padding-top: 10px; }
+.tube.slim { height: 9px; margin: 6px 0; }
+.tube i.medio, .tube i.linha { background: var(--primary); }
+.thermo-row { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 12px 0; cursor: pointer; color: inherit; font: inherit; }
+.thermo-row:first-child { border-top: 0; }
+.thermo-row:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.thermo-s small { font-weight: 400; color: var(--muted); }
+.thermo-groups { display: grid; gap: 8px; margin-top: 16px; }

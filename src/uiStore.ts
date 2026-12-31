@@ -5,7 +5,7 @@ export type Page = 'inicio' | 'planos' | 'cargos' | 'edital' | 'catalogo' | 'cic
 
 export type StudyPrefill = Partial<StudyLog>
 
-export type StatsTab = 'desempenho' | 'constancia' | 'balanco'
+export type StatsTab = 'desempenho' | 'constancia' | 'balanco' | 'termometro'
 
 interface UI {
   page: Page

@@ -105,7 +105,7 @@ export function StudyForm() {
     const realSubject = topicId ? data.topics[topicId]?.subjectId ?? subjectId : subjectId
     const met = pre.id ? [] : goalsMetBy(data, { topicId, type, minutes, goalId: pre.goalId })
     saveLog(
-      { id: pre.id, date, subjectId: realSubject, topicId, type, minutes, qRight: qr, qTotal: qt, pages: parseInt(pages) || 0, note, reviewId: pre.reviewId ?? (revCandidate && markRev ? revCandidate.id : undefined), goalId: pre.goalId, routine: pre.routine, bulletinId: pre.bulletinId, createdAt: pre.createdAt, errors: sumErrors(errors) ? errors : undefined, redo: rt ? { right: rr, total: rt } : undefined },
+      { id: pre.id, date, subjectId: realSubject, topicId, type, minutes, qRight: qr, qTotal: qt, pages: parseInt(pages) || 0, note, reviewId: pre.reviewId ?? (revCandidate && markRev ? revCandidate.id : undefined), goalId: pre.goalId, routine: pre.routine, mockPlan: pre.mockPlan, bulletinId: pre.bulletinId, createdAt: pre.createdAt, errors: sumErrors(errors) ? errors : undefined, redo: rt ? { right: rr, total: rt } : undefined },
       { markDone, reviews: pre.id || !topicId || !schedOn || !ivs.length ? 'no' : 'yes', intervals: ivs, questions: nextDay && askQ, bulletinReviews: reading && schedOn ? ivs : [] }
     )
     const left = redoOn && !pre.id ? open - rr + nt - nr : 0
