@@ -14,7 +14,10 @@ import { holdOf } from './hold'
 import { fmtRel, hasRelevance, relUnit } from './relevance'
 import { effectiveReviews } from './reviews'
 import { reviewMinutes, routineOf } from './routine'
+import { NEW_TOPICS } from './editaisData'
 import { TOPIC_GUIDE } from './topicGuide'
+
+const EDITAL_LEI = new Map(NEW_TOPICS.map((t) => [t.id, t.lei]))
 
 export const ROUTES: { v: RouteKind; l: string; help: string }[] = [
   { v: 'expressa', l: 'Expressa', help: 'Começa pelo que mais cai. O menos cobrado fica para o fim, com menos tempo e menos revisões.' },
@@ -243,12 +246,12 @@ export function routePreview(data: Data, plan: Plan, cfg: RouteConfig, start: st
 }
 
 function stepNote(data: Data, plan: Plan, cfg: RouteConfig, s: RouteStep): string {
-  const guide = TOPIC_GUIDE[s.topicId]
+  const lei = TOPIC_GUIDE[s.topicId]?.lei ?? EDITAL_LEI.get(s.topicId)
   const top = s.level === 'top'
   return [
     `Rota ${ROUTE_LABEL[cfg.kind]} · ${hasRelevance(plan) ? `${top ? 'prioritário' : 'menos cobrado'} (${fmtRel(s.rel)} ${relUnit(plan)})` : plan.name}`,
     ...(s.baseOf ? [`Vem antes porque é base de: ${data.topics[s.baseOf]?.title}.`] : []),
-    ...(guide?.lei ? [`Lei seca: ${guide.lei}.`] : []),
+    ...(lei ? [`Lei seca: ${lei}.`] : []),
     top ? 'Teoria no PDF resumido e a lei seca. As questões deste assunto ficam para o dia seguinte.' : 'Leitura rápida: só o PDF resumido e os artigos principais. As questões ficam para o dia seguinte.',
   ].join('\n')
 }

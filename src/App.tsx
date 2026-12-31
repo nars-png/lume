@@ -9,6 +9,7 @@ import { Timer } from './components/Timer'
 import { ReminderAlarms } from './components/Reminders'
 import { HoverTip } from './components/HoverTip'
 import { useSync, useSyncStatus } from './lib/sync'
+import { EDITAIS_FIX, editaisFix } from './lib/editais'
 import { GRAMATICA_FIX, PAUSA_NUCLEO, PAUSA_NUCLEO_FIX, RELEVANCIA_FIX, RELEVANCIA_UFC_FIX, gramaticaFix, relevanceFix } from './lib/fixes'
 import { today } from './lib/date'
 import { TEC_RELEVANCE, UFC_RELEVANCE } from './lib/relevanceData'
@@ -118,6 +119,21 @@ export default function App() {
     const st = useStore.getState()
     if (!plan.hold && !plan.archived && today() < PAUSA_NUCLEO.until) st.resumePlan(plan.id, { date: PAUSA_NUCLEO.until, mode: 'continuar', kind: 'pausa' })
     st.updateSettings({ fixes: [...(useStore.getState().settings.fixes ?? []), PAUSA_NUCLEO_FIX] })
+  }, [data, syncState.status, syncState.lastSync])
+
+  // planos do ENAP e da AGU conforme os editais de 29/12/2026: aplica uma vez, depois da relevância original
+  useEffect(() => {
+    const ready = syncState.status === 'off' || syncState.status === 'signed-out' || !!syncState.lastSync
+    if (!ready || data.settings.fixes?.includes(EDITAIS_FIX) || !data.settings.fixes?.includes(RELEVANCIA_FIX)) return
+    const ch = editaisFix(data)
+    if (!ch) return
+    const st = useStore.getState()
+    ch.subjects.forEach((x) => st.set('subjects', x))
+    ch.topics.forEach((x) => st.set('topics', x))
+    ch.plans.forEach((x) => st.set('plans', x))
+    ch.events.forEach((x) => st.set('events', x))
+    if (ch.plans.some((p) => p.archived && p.id === st.activePlanId)) st.setUI({ activePlanId: 'all' })
+    st.updateSettings({ fixes: [...(useStore.getState().settings.fixes ?? []), EDITAIS_FIX] })
   }, [data, syncState.status, syncState.lastSync])
 
   const navBtn = (n: (typeof NAV)[number]): ReactNode => (
