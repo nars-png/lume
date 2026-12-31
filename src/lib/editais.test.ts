@@ -46,6 +46,7 @@ describe('planos conforme os editais de 29/12/2026', () => {
     const p = editaisFix(base())!.plans.find((x) => x.id === DPU.id)!
     expect(ids(p).sort()).toEqual(Object.keys(DPU.relevance).sort())
     expect(p.examDate).toBe('2027-03-14')
+    expect(p.archived).toBe(true)
     // tópico que não caiu em nenhuma das 1.250 questões e não é novo continua em zero
     const tec = TEC_RELEVANCE[DPU.id].values
     for (const [id, v] of Object.entries(DPU.relevance)) if (tec[id] === 0) expect(v).toBe(0)

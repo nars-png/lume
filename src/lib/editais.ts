@@ -9,15 +9,11 @@ import { TEC_RELEVANCE } from './relevanceData'
 export const EDITAIS_FIX = 'editais-agu-enap-2026-12'
 
 const ENAP_SITE = 'cebraspe.org.br/concursos/agu_26_enap'
-const DPU_SITE = 'cebraspe.org.br/concursos/dpu_26_defensor'
 const AGU_SITE = 'cebraspe.org.br/concursos/agu_26'
 const EVENTS: (Pick<CalEvent, 'id' | 'date' | 'title' | 'note'> & { planId: ID })[] = [
   { id: 'edital-enap-inicio', date: '2027-01-06', title: 'ENAP: abre a inscrição (e o pedido de isenção, até 12/01)', note: `R$ 96, em ${ENAP_SITE}. Vai até 28/01.`, planId: ENAP.id },
   { id: 'edital-enap-fim', date: '2027-01-28', title: 'ENAP: último dia de inscrição', note: `Em ${ENAP_SITE}.`, planId: ENAP.id },
   { id: 'edital-enap-taxa', date: '2027-02-01', title: 'ENAP: último dia para pagar a taxa', note: 'R$ 96.', planId: ENAP.id },
-  { id: 'edital-dpu-isencao', date: '2027-01-05', title: 'DPU: último dia para pedir isenção da taxa (até 18h)', note: `Em ${DPU_SITE}.`, planId: DPU.id },
-  { id: 'edital-dpu-fim', date: '2027-01-25', title: 'DPU: último dia de inscrição', note: `R$ 300, em ${DPU_SITE}.`, planId: DPU.id },
-  { id: 'edital-dpu-taxa', date: '2027-01-27', title: 'DPU: último dia para pagar a taxa', note: 'R$ 300.', planId: DPU.id },
   { id: 'edital-agu-inicio', date: '2027-05-11', title: 'AGU: abre a inscrição (e o pedido de isenção, até 17/05)', note: `Taxa única de R$ 375, em ${AGU_SITE}. Exige o ENAP. Vai até 03/06.`, planId: AGU_PLANS[0].id },
   { id: 'edital-agu-fim', date: '2027-06-03', title: 'AGU: último dia de inscrição', note: `Em ${AGU_SITE}. A taxa pode ser paga até 07/06.`, planId: AGU_PLANS[0].id },
 ]
@@ -69,7 +65,11 @@ export function editaisFix(data: Data): EditaisChange | null {
     const subjects = mergeSubjects(plan.subjects, clean(edital.subjects), drop).filter((ps) => ps.topicIds.length)
     return { ...plan, examDate: plan.examDate ?? examDate, subjects, ...relevanceOf(plan, edital, remove) }
   }
-  if (hasDpu) out.plans.push(adjust(dpu, DPU, DPU_REMOVE, '2027-03-14'))
+  // encerrado, e não apagado: dá para reabrir em Planos. Se ela já montou metas nele, continua aberto.
+  const close = (plan: Plan): Plan =>
+    plan.archived || Object.values(data.goals).some((g) => g.planId === plan.id && isPending(g)) ? plan : { ...plan, archived: true, endedAt: '2026-12-31', hold: undefined }
+  // ela não vai fazer a DPU (31/12/2026): o conteúdo fica só para referência
+  if (hasDpu) out.plans.push(close(adjust(dpu, DPU, DPU_REMOVE, '2027-03-14')))
   if (hasEnap) {
     out.plans.push(adjust(enap, ENAP, ENAP_REMOVE, '2027-03-21'))
     const old = data.events[LEMBRETE_ENAP]
@@ -84,11 +84,11 @@ export function editaisFix(data: Data): EditaisChange | null {
       const mine = clean(subjects).map((ps) => ({ ...ps, knowledge: agu.subjects.find((o) => o.subjectId === ps.subjectId)?.knowledge ?? ps.knowledge }))
       out.plans.push({ ...p, updatedAt: 0, org: 'AGU', createdAt: '2026-12-30', subjects: mergeSubjects(mine, extra, new Set()), relevance, relevanceSource: source })
     }
-    // encerrado, e não apagado: dá para reabrir em Planos. Se ela já montou metas nele, continua aberto.
-    if (!agu.archived && !Object.values(data.goals).some((g) => g.planId === agu.id && isPending(g))) out.plans.push({ ...agu, archived: true, endedAt: '2026-12-30', hold: undefined })
+    const closed = close(agu)
+    if (closed !== agu) out.plans.push(closed)
   }
 
-  for (const e of EVENTS) if (!data.events[e.id] && (e.planId === ENAP.id ? hasEnap : e.planId === DPU.id ? hasDpu : hasAgu)) out.events.push({ ...e, updatedAt: 0, kind: 'lembrete' })
+  for (const e of EVENTS) if (!data.events[e.id] && (e.planId === ENAP.id ? hasEnap : hasAgu)) out.events.push({ ...e, updatedAt: 0, kind: 'lembrete' })
   return out
 }
 
