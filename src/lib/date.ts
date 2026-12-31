@@ -61,6 +61,25 @@ export function maskDate(raw: string, prev = ''): string {
   })
   return out.slice(0, 10)
 }
+/** Põe os dois-pontos enquanto a pessoa digita (1330 vira 13:30) e ignora o que passaria de 23:59. */
+export function maskTime(raw: string, prev = ''): string {
+  const s = raw.replace(/[h.]/gi, ':').replace(/[^\d:]/g, '')
+  if (s.length <= prev.length && prev.includes(':')) return s.slice(0, 5)
+  let [h, m = ''] = s.includes(':') ? s.split(':') : /^([01]\d|2[0-3])/.test(s) ? [s.slice(0, 2), s.slice(2)] : /^[3-9]/.test(s) ? [s[0], s.slice(1)] : [s.slice(0, 1), '']
+  const closed = s.includes(':') || h.length === 2 || +h > 2
+  if (!closed) return h
+  if (h && +h > 23) h = h[0]
+  m = m.slice(0, 2)
+  if (+m[0] > 5) m = ''
+  return `${h.padStart(2, '0')}:${m}`
+}
+/** Completa a hora digitada pela metade: 9 vira 09:00, 13:3 vira 13:30; '' se não for uma hora. */
+export function completeTime(s: string): string {
+  const m = s.match(/^(\d{1,2})(?::(\d{0,2}))?$/)
+  if (!m || +m[1] > 23) return ''
+  const min = (m[2] ?? '').padEnd(2, '0')
+  return +min > 59 ? '' : `${m[1].padStart(2, '0')}:${min}`
+}
 /** Mesmo dia em outro mês; se não existir (31 em abril), o último dia do mês */
 export function addMonths(s: string, n: number): string {
   const d = parseISO(s)
