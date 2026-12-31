@@ -12,6 +12,7 @@ import { fmtRel, hasRelevance, relUnit } from '../lib/relevance'
 import { suggestedRoute } from '../lib/enapRoute'
 import { ROUTES, ROUTE_LABEL, canUndoRoute, defaultRoute, replaceableGoals, routePreview, treatmentOf, type RouteDay, type RouteStep } from '../lib/route'
 import type { ID, Plan, RouteConfig, RouteKind, TopicTreatment } from '../types'
+import { DateField } from './DateField'
 
 const topics = (n: number) => `${n} ${n === 1 ? 'tópico' : 'tópicos'}`
 const metas = (n: number) => `${n} ${n === 1 ? 'meta' : 'metas'}`
@@ -174,8 +175,8 @@ export function RouteModal({ plan, onClose }: { plan: Plan; onClose: () => void 
       )}
 
       <div className="grid g2">
-        <label className="field"><span>Começar em</span><input className="in" type="date" min={minStart} value={start} onChange={(e) => e.target.value && setStart(e.target.value)} /></label>
-        <label className="field"><span>Conteúdo novo até (opcional)</span><input className="in" type="date" min={start} value={cfg.until ?? ''} onChange={(e) => upd({ until: e.target.value || undefined })} /></label>
+        <label className="field"><span>Começar em</span><DateField min={minStart} value={start} onChange={(v) => v && setStart(v)} /></label>
+        <label className="field"><span>Conteúdo novo até (opcional)</span><DateField min={start} value={cfg.until ?? ''} onChange={(v) => upd({ until: v || undefined })} /></label>
         <label className="field"><span>Minutos por dia só deste plano</span><input className="in" inputMode="numeric" placeholder="Todo o tempo livre" value={cfg.dayMin ?? ''} onChange={(e) => upd({ dayMin: Math.min(600, parseInt(e.target.value.replace(/\D/g, '')) || 0) || undefined })} /></label>
         {num('Limite do dia, somando todos os planos (min)', limit, setLimit, 960)}
       </div>

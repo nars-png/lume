@@ -7,6 +7,7 @@ import { Icon } from './Icon'
 import { Picker } from './Picker'
 import { fmtDate, today } from '../lib/date'
 import { routineOf } from '../lib/routine'
+import { DateField } from './DateField'
 
 const digits = (s: string) => s.replace(/\D/g, '')
 
@@ -65,7 +66,7 @@ export function MockForm({ onClose }: { onClose: () => void }) {
       }
     >
       <div className="grid g2">
-        <label className="field"><span>Data</span><input className="in" type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} /></label>
+        <label className="field"><span>Data</span><DateField value={date} onChange={(v) => v && setDate(v)} /></label>
         <label className="field"><span>Tempo total (min)</span><input className="in" inputMode="numeric" value={min} onChange={(e) => setMin(digits(e.target.value))} /></label>
       </div>
       <div>

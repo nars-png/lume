@@ -11,6 +11,7 @@ import { ROUTE_LABEL } from '../lib/route'
 import { holdLabel, holdOf, resumeLabel } from '../lib/hold'
 import { fmtDate, fmtMin, today } from '../lib/date'
 import type { Plan } from '../types'
+import { DateField } from '../components/DateField'
 
 export default function Plans() {
   const data = useData()
@@ -143,7 +144,7 @@ export function PlanModal({ plan, onClose }: { plan: Partial<Plan>; onClose: () 
         <label className="field"><span>Cargo</span><input className="in" value={f.role} onChange={set('role')} /></label>
       </div>
       <div className="grid g2">
-        <label className="field"><span>Data da prova (se já souber)</span><input className="in" type="date" value={f.examDate} onChange={set('examDate')} /></label>
+        <label className="field"><span>Data da prova (se já souber)</span><DateField value={f.examDate} onChange={(v) => setF({ ...f, examDate: v })} /></label>
         <label className="field"><span>Cor</span>
           <div className="row wrap">{PALETTE.map((c) => <button key={c} onClick={() => setF({ ...f, color: c })} style={{ width: 26, height: 26, borderRadius: 8, background: c, border: f.color === c ? '3px solid var(--ink)' : '0', cursor: 'pointer' }} aria-label={c} />)}</div>
         </label>

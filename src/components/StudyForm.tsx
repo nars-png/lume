@@ -14,6 +14,7 @@ import { bulletinGoalOf, bulletinName, isBulletinReading, parseBulletinId } from
 import { CausePicker } from './CausePicker'
 import { planSubjectOf } from '../lib/stats'
 import { goalsMetBy, intervalsFor } from '../lib/route'
+import { DateField } from './DateField'
 
 export const TYPES: { v: StudyType; l: string }[] = [
   { v: 'teoria', l: 'Teoria / aula' },
@@ -113,7 +114,7 @@ export function StudyForm() {
       <div className={bulletin ? undefined : 'grid g2'}>
         <label className="field">
           <span>{reading ? 'Data em que concluí a leitura' : 'Data'}</span>
-          <input className="in" type="date" value={date} max={reading ? today() : undefined} onChange={(e) => setDate(e.target.value)} />
+          <DateField value={date} max={reading ? today() : undefined} onChange={(v) => setDate(v)} />
         </label>
         {!bulletin && <label className="field">
           <span>Tipo</span>

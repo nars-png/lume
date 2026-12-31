@@ -30,6 +30,44 @@ export function fmtDate(s: string, withYear = false): string {
   const d = parseISO(s)
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}${withYear ? '/' + d.getFullYear() : ''}`
 }
+/** Texto digitado em dia/mês/ano para AAAA-MM-DD; '' se incompleto ou se o dia não existe. `short` aceita ano com 2 dígitos. */
+export function parseBR(s: string, short = false): string {
+  const m = s.trim().match(short ? /^(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})$/ : /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/)
+  if (!m) return ''
+  const [d, mo, y] = [+m[1], +m[2], m[3].length === 2 ? 2000 + +m[3] : +m[3]]
+  if (y < 1900) return ''
+  const iso = `${y}-${pad(mo)}-${pad(d)}`
+  return toISO(new Date(y, mo - 1, d)) === iso ? iso : ''
+}
+/** Põe as barras enquanto a pessoa digita (21032027 vira 21/03/2027). Ao apagar ou editar no meio, não mexe no texto. */
+export function maskDate(raw: string, prev = ''): string {
+  const iso = raw.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/) // data colada
+  if (iso) return `${iso[3]}/${iso[2]}/${iso[1]}`
+  const s = raw.replace(/[-. ]/g, '/').replace(/[^\d/]/g, '').replace(/\/{2,}/g, '/')
+  if (s.length <= prev.length && prev.includes('/')) return s.slice(0, 10)
+  const parts = s.split('/')
+  if (parts.length > 3) return s.slice(0, 10)
+  let out = ''
+  parts.forEach((p, i) => {
+    const closed = i < parts.length - 1
+    let rest = closed && p.length === 1 ? '0' + p : p
+    while (rest && out.split('/').length < 3) {
+      out += rest.slice(0, 2)
+      const full = rest.length >= 2
+      rest = rest.slice(2)
+      if (full) out += '/'
+    }
+    out += rest
+  })
+  return out.slice(0, 10)
+}
+/** Mesmo dia em outro mês; se não existir (31 em abril), o último dia do mês */
+export function addMonths(s: string, n: number): string {
+  const d = parseISO(s)
+  const last = new Date(d.getFullYear(), d.getMonth() + n + 1, 0)
+  last.setDate(Math.min(d.getDate(), last.getDate()))
+  return toISO(last)
+}
 /** "maio de 2027" */
 export const monthYear = (s: string) => `${MONTHS[parseISO(s).getMonth()]} de ${parseISO(s).getFullYear()}`
 export function weekday(s: string): string {

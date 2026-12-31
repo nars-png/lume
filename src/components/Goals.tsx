@@ -16,6 +16,7 @@ import { overdueGoals } from '../lib/goals'
 import { Picker } from './Picker'
 import { goalVisible, holdOf } from '../lib/hold'
 import { HoldNotice } from './PlanStatus'
+import { DateField } from './DateField'
 
 export const GOAL_KINDS: { v: GoalKind; l: string; color: string }[] = [
   { v: 'estudo', l: 'Estudo', color: 'var(--primary)' },
@@ -130,7 +131,7 @@ export function GoalForm({ goal, date, onClose }: { goal?: Goal; date: string; o
       }
     >
       <div className="grid g2">
-        <label className="field"><span>Data</span><input className="in" type="date" value={d} onChange={(e) => e.target.value && setD(e.target.value)} /></label>
+        <label className="field"><span>Data</span><DateField value={d} onChange={(v) => v && setD(v)} /></label>
         <label className="field">
           <span>Tipo</span>
           <Picker value={kind} options={GOAL_KINDS.map((k) => ({ value: k.v, label: k.l }))} onChange={(v) => v && setKind(v as GoalKind)} placeholder="Tipo" search={false} />
@@ -232,7 +233,7 @@ export function RescheduleModal({ date, initial, onClose, onDone }: { date: stri
       ) : (
         <>
           {mode === 'date' ? (
-            <label className="field"><span>Nova data</span><input className="in" type="date" min={t} value={target} onChange={(e) => e.target.value && setTarget(e.target.value)} /></label>
+            <label className="field"><span>Nova data</span><DateField min={t} value={target} onChange={(v) => v && setTarget(v)} /></label>
           ) : (
             <div className="small">As metas entram a partir de <b>{weekday(next)}, {fmtDate(next)}</b>, conforme o tempo livre de cada dia.</div>
           )}
