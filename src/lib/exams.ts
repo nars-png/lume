@@ -63,6 +63,8 @@ export interface ExamRule {
   minutes: number
   /** de onde vem a regra */
   basis: string
+  /** prioridade dela: aparece primeiro entre os concursos */
+  first?: boolean
   /** regra tirada de edital anterior: pode mudar */
   old?: boolean
   note?: string
@@ -82,6 +84,7 @@ const s = (n: string) => SUBJ[n]
 const to = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).map(([a, b]) => [s(a), s(b)]))
 
 const enap: ExamRule = {
+  first: true,
   unit: 'acertos', kind: 'me5', pass: 48, minutes: 240, blend: true, pts: [1],
   groups: [{ name: 'Prova', q: 80, subjects: ['Direito Constitucional', 'Direito Administrativo', 'Direitos Humanos', 'Direito Processual Civil', 'Direito Civil', 'Direito Digital', 'Políticas Públicas', 'Noções Gerais de Direito e Formação Humanística'].map(s) }],
   basis: 'Edital do ENAP de 29/12/2026: 80 questões, 60% para habilitar.',
@@ -137,6 +140,7 @@ const RULES: Record<ID, ExamRule> = {
 
 const LEGIS = ['Legislação do Servidor e da UFC', 'Direito Constitucional', 'Direito Administrativo', 'Direito Digital', 'Direitos Humanos', 'Legislação Penal e Processual Penal Especial', 'Direito das Relações Étnico-Raciais e Antidiscriminatório']
 const ufc: ExamRule = {
+  first: true,
   unit: 'pontos', kind: 'me4', minutes: 240, old: true, pts: [2, 3, 4],
   groups: [
     { name: 'Língua Portuguesa', q: 10, min: 10, subjects: [s('Língua Portuguesa')] },

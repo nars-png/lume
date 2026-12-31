@@ -9,6 +9,8 @@ import { Bar, Empty, PctTag } from './ui'
 import { addDays, fmtDate, fmtMin, startOfWeek, today } from '../lib/date'
 import { balanceWeek, isSunday, lookAhead, weekBalance, weekTips, type BalanceInput, type GoalOutcome, type Tip, type WeekBalance } from '../lib/balance'
 import { planSubjectOf, reviewsInScope, scopedLogs, totals } from '../lib/stats'
+import type { PeriodKind } from '../lib/report'
+import { ReportPage } from './Report'
 import type { Goal } from '../types'
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
@@ -16,8 +18,8 @@ const pct = (a: number, b: number) => (b ? Math.round((100 * a) / b) : null)
 
 function useBalanceInput() {
   const { data, scope } = useScope()
-  const input = useMemo<BalanceInput>(() => ({ goals: goalsInScope(data, scope), reviews: reviewsInScope(data, scope), logs: scopedLogs(data, scope), plan: scope.plan }), [data, scope])
-  return { data, scope, input }
+  const input = useMemo<BalanceInput>(() => ({ goals: goalsInScope(data, scope), reviews: reviewsInScope(data, scope), logs: scopedLogs(data, scope).map((l) => ({ ...l, subjectId: planSubjectOf(data, scope, l) })), plan: scope.plan }), [data, scope])
+  return { data, input }
 }
 
 /** uma sugestão com o botão que abre a tela onde ela decide; nada muda sozinho */
@@ -72,9 +74,28 @@ const OUTCOME: Record<Exclude<GoalOutcome, 'feita'>, (g: Goal) => { l: string; c
 
 const reviewsPlanned = (b: WeekBalance) => b.reviewsDone + b.reviewsLeft
 
-/** Página do balanço, em Estatísticas. */
+const PERIODS: { v: 'semana' | PeriodKind; l: string }[] = [
+  { v: 'semana', l: 'Semana' },
+  { v: 'mes', l: 'Mês' },
+  { v: 'trimestre', l: 'Trimestre' },
+  { v: 'semestre', l: 'Semestre' },
+]
+
+/** Página em Estatísticas: a semana é um balanço (planejado e cumprido); os períodos maiores, um boletim (agora e antes). */
 export function BalancePage() {
-  const { data, scope, input } = useBalanceInput()
+  const [v, setV] = useState<'semana' | PeriodKind>('semana')
+  return (
+    <div className="stack">
+      <div className="tabs" style={{ alignSelf: 'flex-start' }}>
+        {PERIODS.map((p) => <button key={p.v} className={v === p.v ? 'on' : ''} onClick={() => setV(p.v)}>{p.l}</button>)}
+      </div>
+      {v === 'semana' ? <WeekBalancePage /> : <ReportPage key={v} kind={v} />}
+    </div>
+  )
+}
+
+function WeekBalancePage() {
+  const { data, input } = useBalanceInput()
   const t = today()
   const cur = startOfWeek(t)
   const first = useMemo(() => {
@@ -93,11 +114,11 @@ export function BalancePage() {
   const diff = prev.minutes ? Math.round((100 * (b.minutes - prev.minutes)) / prev.minutes) : null
 
   const weekLogs = input.logs.filter((l) => l.date >= b.start && l.date <= b.end)
-  const subjectIds = new Set([...weekLogs.map((l) => planSubjectOf(data, scope, l)), ...b.goals.flatMap((x) => (x.goal.subjectId ? [x.goal.subjectId] : []))])
+  const subjectIds = new Set([...weekLogs.map((l) => l.subjectId), ...b.goals.flatMap((x) => (x.goal.subjectId ? [x.goal.subjectId] : []))])
   const subjects = [...subjectIds]
     .map((id) => {
       const mine = b.goals.filter((x) => x.goal.subjectId === id)
-      return { s: data.subjects[id], t: totals(weekLogs.filter((l) => planSubjectOf(data, scope, l) === id)), done: mine.filter((x) => x.outcome === 'feita').length, n: mine.length }
+      return { s: data.subjects[id], t: totals(weekLogs.filter((l) => l.subjectId === id)), done: mine.filter((x) => x.outcome === 'feita').length, n: mine.length }
     })
     .filter((x) => x.s)
     .sort((x, y) => y.t.minutes - x.t.minutes || y.n - x.n)
@@ -219,7 +240,7 @@ export function SundayBalance() {
     <div className="card">
       <div className="card-h">
         <span className="label">Balanço da semana</span>
-        <button className="btn sm primary" onClick={() => { setTab('semana'); go('estatisticas') }}>Ver balanço <Icon name="right" size={14} /></button>
+        <button className="btn sm primary" onClick={() => { setTab('balanco'); go('estatisticas') }}>Ver balanço <Icon name="right" size={14} /></button>
       </div>
       <div className="bal-sum">
         {b.goals.length > 0 && <span><b>{b.goalsDone} de {b.goals.length}</b> metas</span>}

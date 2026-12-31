@@ -838,6 +838,27 @@ table.t.bal-subj th:first-child, table.t.bal-subj td:first-child { padding-left:
 .why-subj .bar { background: var(--line); }
 .why-subj .xs { margin-top: 4px; }
 
+/* Boletim */
+.rep-name::first-letter { text-transform: uppercase; }
+b.rep-name { display: inline-block; }
+.rep-grid { margin: 14px 0 12px; }
+.rep-row { display: grid; grid-template-columns: minmax(0, 1.6fr) 1fr 1fr minmax(130px, auto); gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.rep-grid.best .rep-row { grid-template-columns: minmax(0, 1.6fr) 0.8fr 0.8fr minmax(0, 1.4fr) minmax(130px, auto); }
+.rep-row.rep-head { border-top: 0; padding: 4px 0; }
+.rep-hint { display: block; font-weight: 400; }
+.rep-now { font-size: 1.35rem; font-weight: 500; }
+.rep-tag { justify-self: end; }
+@media (max-width: 820px) {
+  .rep-row.rep-head { display: none; }
+  .rep-row, .rep-grid.best .rep-row { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
+  .rep-row > :nth-child(1) { grid-area: 1 / 1; }
+  .rep-row > .rep-now { grid-area: 1 / 2; text-align: right; }
+  .rep-row > .rep-tag { grid-column: 2; grid-row: 2 / span 2; align-self: start; }
+  .rep-row > [data-l] { grid-column: 1; font-size: 0.86rem; }
+  .rep-row > [data-l]::before { content: attr(data-l) ': '; color: var(--muted); }
+}
+.rep-title { font-size: 1.2rem; font-weight: 500; }
+
 /* termômetro */
 .thermo-v { font-size: 2rem; font-weight: 700; line-height: 1.2; margin-bottom: 4px; }
 .thermo-v small { font-size: 0.95rem; font-weight: 400; color: var(--muted); }

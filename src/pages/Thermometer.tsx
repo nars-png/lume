@@ -57,9 +57,10 @@ export default function Thermometer() {
 
   if (id) return <PlanThermometer key={id} planId={id} onBack={active === 'all' ? () => setPick(null) : undefined} />
   if (!readings.length) return <div className="card"><Empty title="Nenhum plano com tópicos">Cadastre o edital de um concurso em Planos para ver o termômetro dele.</Empty></div>
-  // parados por último; antes, os que têm metas perto de hoje (é o que ela está estudando), e então a prova mais próxima
+  // parados por último; antes, as prioridades dela e o que tem metas perto de hoje, e então a prova mais próxima
   const near = new Set(live(data.goals).filter((g) => Math.abs(diffDays(g.date, t)) <= 14).map((g) => g.planId))
-  const sorted = [...readings].sort((a, b) => Number(!!holdOf(a.plan, t)) - Number(!!holdOf(b.plan, t)) || Number(near.has(b.plan.id)) - Number(near.has(a.plan.id)) || (a.plan.examDate ?? '9999').localeCompare(b.plan.examDate ?? '9999') || a.plan.name.localeCompare(b.plan.name))
+  const top = (r: Reading) => !!r.rule.first || near.has(r.plan.id)
+  const sorted = [...readings].sort((a, b) => Number(!!holdOf(a.plan, t)) - Number(!!holdOf(b.plan, t)) || Number(top(b)) - Number(top(a)) || (a.plan.examDate ?? '9999').localeCompare(b.plan.examDate ?? '9999') || a.plan.name.localeCompare(b.plan.name))
   return (
     <div className="card">
       <span className="label">Se as provas fossem hoje</span>

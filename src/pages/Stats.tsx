@@ -27,10 +27,10 @@ export default function Stats() {
       <div className="tabs" style={{ alignSelf: 'flex-start' }}>
         <button className={tab === 'desempenho' ? 'on' : ''} onClick={() => setTab('desempenho')}>Desempenho</button>
         <button className={tab === 'constancia' ? 'on' : ''} onClick={() => setTab('constancia')}>Constância</button>
-        <button className={tab === 'semana' ? 'on' : ''} onClick={() => setTab('semana')}>Balanço da semana</button>
+        <button className={tab === 'balanco' ? 'on' : ''} onClick={() => setTab('balanco')}>Balanço e boletim</button>
         <button className={tab === 'termometro' ? 'on' : ''} onClick={() => setTab('termometro')}>Termômetro</button>
       </div>
-      {tab === 'constancia' ? <Consistency /> : tab === 'semana' ? <BalancePage /> : tab === 'termometro' ? <Thermometer /> : <Performance />}
+      {tab === 'constancia' ? <Consistency /> : tab === 'balanco' ? <BalancePage /> : tab === 'termometro' ? <Thermometer /> : <Performance />}
     </div>
   )
 }
