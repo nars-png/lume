@@ -25,7 +25,12 @@ export default function Plans() {
   const [nucleus, setNucleus] = useState<Plan | 'novo' | null>(null)
   const plans = live(data.plans).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))
   const active = plans.filter((p) => !p.archived)
-  const archived = plans.filter((p) => p.archived)
+  const groups = [
+    { title: 'Em andamento', plans: active.filter((p) => !holdOf(p, today())) },
+    { title: 'Pausados', plans: active.filter((p) => holdOf(p, today())) },
+    { title: 'Encerrados', plans: plans.filter((p) => p.archived) },
+  ]
+  const running = groups[0].plans.length
 
   const sharedCount = (p: Plan) => {
     const mine = new Set(p.subjects.flatMap((s) => s.topicIds))
@@ -92,7 +97,7 @@ export default function Plans() {
   return (
     <div className="stack">
       <div className="row between">
-        <span className="muted">{active.length} {active.length === 1 ? 'plano ativo' : 'planos ativos'}</span>
+        <span className="muted">{running} {running === 1 ? 'plano em andamento' : 'planos em andamento'}</span>
         <div className="row wrap">
           {eligible(data).length > 1 && <button className="btn" onClick={() => setNucleus('novo')}><Icon name="layers" /> Conciliar planos</button>}
           <button className="btn primary" onClick={() => setEdit({})}><Icon name="plus" /> Criar plano</button>
@@ -105,14 +110,13 @@ export default function Plans() {
         </div>
       )}
       {active.map((p) => <FreedSaturday key={p.id} plan={p} onOpen={() => setRoute(p)} />)}
-      {active.map(card)}
-      {!active.length && <div className="card"><Empty title="Nenhum plano ainda">Crie um plano para cada concurso que você está estudando.</Empty></div>}
-      {archived.length > 0 && (
-        <>
-          <div className="label mt">Encerrados</div>
-          {archived.map(card)}
-        </>
-      )}
+      {!plans.length && <div className="card"><Empty title="Nenhum plano ainda">Crie um plano para cada concurso que você está estudando.</Empty></div>}
+      {groups.map((g) => g.plans.length > 0 && (
+        <section key={g.title} className="stack plan-group" aria-label={g.title}>
+          <h2 className="row">{g.title} <span className="tag">{g.plans.length}</span></h2>
+          {g.plans.map(card)}
+        </section>
+      ))}
       {route && <RouteModal plan={route} onClose={() => setRoute(null)} />}
       {nucleus && <NucleusModal plan={nucleus === 'novo' ? undefined : nucleus} onClose={() => setNucleus(null)} onSaved={(id) => { setNucleus(null); setRoute(useStore.getState().plans[id]) }} />}
       {status && <PlanStatusModal plan={status} onClose={() => setStatus(null)} />}
