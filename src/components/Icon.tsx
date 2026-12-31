@@ -40,6 +40,7 @@ const P: Record<string, string> = {
   download: 'M12 4v12m0 0-5-5m5 5 5-5M4 20h16',
   upload: 'M12 20V8m0 0-5 5m5-5 5 5M4 4h16',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
+  compare: 'M4 4h6v16H4zM14 4h6v16h-6zM4 9h6M14 9h6',
   scale: 'M12 4v16M7 20h10M5 7h14M5 7l-3 7a3.5 3.5 0 0 0 6 0zM19 7l-3 7a3.5 3.5 0 0 0 6 0z',
   external: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
   book: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21V5',
