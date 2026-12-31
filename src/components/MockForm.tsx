@@ -14,7 +14,7 @@ const digits = (s: string) => s.replace(/\D/g, '')
 
 /** Simulado da semana: acertos por disciplina. A lista parte do último simulado (ou das disciplinas do plano)
  * e pode ser mudada à vontade, inclusive com disciplinas de fora do plano. Vira um registro por disciplina, com o tempo dividido pelas questões. */
-export function MockForm({ onClose, preset }: { onClose: () => void; preset?: { planId: ID; label: string; rows: { subjectId: ID; q: number }[] } }) {
+export function MockForm({ onClose, preset }: { onClose: () => void; preset?: { planId: ID; label: string; minutes: number; rows: { subjectId: ID; q: number }[] } }) {
   const { data, planId: active } = useScope()
   // com `preset` (termômetro), a lista e os totais já vêm da receita do caderno; ela só preenche os acertos
   const [planId, setPlan] = useState<ID | 'all'>(preset?.planId ?? active)
@@ -36,7 +36,7 @@ export function MockForm({ onClose, preset }: { onClose: () => void; preset?: { 
   // quem sai da lista perde também os números digitados
   const drop = (id: string) => { setIds((x) => x.filter((y) => y !== id)); setRows(({ [id]: _, ...rest }) => rest) }
   const [date, setDate] = useState(today())
-  const [min, setMin] = useState(String(preset ? 3 * preset.rows.reduce((a, r) => a + r.q, 0) : routineOf(data.settings).mockMin))
+  const [min, setMin] = useState(String(preset ? preset.minutes : routineOf(data.settings).mockMin))
   const [note, setNote] = useState(preset?.label ?? '')
   const [rows, setRows] = useState<Record<string, { r: string; q: string }>>(() => Object.fromEntries((preset?.rows ?? []).map((r) => [r.subjectId, { r: '', q: String(r.q) }])))
   const upd = (id: string, p: Partial<{ r: string; q: string }>) => setRows((x) => ({ ...x, [id]: { ...(x[id] ?? { r: '', q: '' }), ...p } }))
