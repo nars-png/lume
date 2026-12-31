@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Data, Goal, Plan, Review } from '../types'
 import { emptyData, getData, live, useStore } from '../store'
-import { canUndoRoute, defaultRoute, intervalsFor, routePreview, routeSteps } from './route'
+import { canUndoRoute, defaultRoute, intervalsFor, routeGoals, routePreview, routeSteps } from './route'
 import { TOPIC_GUIDE } from './topicGuide'
 import { TEC_RELEVANCE } from './relevanceData'
 
@@ -109,6 +109,68 @@ describe('datas', () => {
     const d = base({ settings: { ...emptyData().settings, goalDayMin: 120 } })
     expect(run(d, 60).last! < run(d).last!).toBe(true)
     expect(run(base({ settings: { ...emptyData().settings, restDays: [0, 1, 2, 3, 4, 5] , routine: { errorsMin: 180 } } })).tooLong).toBe(true)
+  })
+})
+
+describe('tempo do plano, data final e ajustes por tópico', () => {
+  const cfg = (x = {}) => ({ ...defaultRoute(base(), plan, 'personalizada'), topMin: 60, lowMin: 45, topIntervals: [7], lowIntervals: [7], ...x })
+  const run = (d: Data, x = {}) => routePreview(d, plan, cfg(x), MON, '2026-12-24')
+  const ids = (v: ReturnType<typeof run>) => v.days.flatMap((x) => x.steps.map((s) => s.topicId))
+
+  it('com data final, o que não cabe fica de fora e a cobertura diz quanto ficou', () => {
+    const v = run(base(), { dayMin: 60, until: '2027-03-03' })
+    expect(ids(v)).toEqual(['a2', 'b1'])
+    expect(v.left.map((s) => s.topicId)).toEqual(['a3', 'a1', 'b2'])
+    expect(v.covered).toBe(74) // (40 + 30) / 95
+    expect(v.tooLong).toBe(false)
+  })
+  it('o tempo do plano não é gasto pelos outros planos enquanto sobrar dia', () => {
+    const g = (minutes: number) => base({ goals: { q: goal('q', { planId: 'q', minutes }) }, plans: { p: plan, q: { ...plan, id: 'q' } } })
+    expect(run(g(120), { dayMin: 60 }).days[0].date).toBe(MON)
+    expect(run(g(180), { dayMin: 60 }).days[0].date).not.toBe(MON)
+  })
+  it('metas escondidas de plano parado não ocupam o dia', () => {
+    const d = base({ goals: { q: goal('q', { planId: 'q', minutes: 180 }) }, plans: { p: plan, q: { ...plan, id: 'q', hold: { kind: 'parada', since: '2026-12-22' } } } })
+    expect(run(d, { dayMin: 60 }).days[0].date).toBe(MON)
+  })
+  it('disciplina dominada vai direto para as questões, sem as do dia seguinte', () => {
+    const x = { dayMin: 60, practice: ['a'], practiceMin: 30, practiceIntervals: [14] }
+    const v = run(base(), x)
+    expect(v.days[0].steps[0]).toMatchObject({ topicId: 'a2', mode: 'questoes', minutes: 30, intervals: [14] })
+    const goals = routeGoals(base(), plan, cfg(x), v, 'r')
+    expect(goals.find((g) => g.topicId === 'a2')?.kind).toBe('questoes')
+    expect(goals.find((g) => g.topicId === 'b1')?.kind).toBe('estudo')
+  })
+  it('tópico garantido entra com os prioritários, na ordem da relevância', () => {
+    const v = run(base(), { custom: { b2: { must: true } } })
+    expect(ids(v)).toEqual(['a2', 'b1', 'a3', 'b2', 'a1'])
+  })
+  it('ajuste de um tópico: tempo, revisões ou fora, e as revisões valem no registro do estudo', () => {
+    const custom = { a2: { minutes: 45, intervals: [] }, b1: { mode: 'fora' as const } }
+    const v = run(base(), { custom })
+    expect(v.days[0].steps[0]).toMatchObject({ topicId: 'a2', minutes: 45, intervals: [] })
+    expect(ids(v)).not.toContain('b1')
+    const d = base({ plans: { p: { ...plan, route: { ...cfg({ custom }), id: 'r', start: MON, createdAt: MON, replaced: [] } } } })
+    expect(intervalsFor(d, 'a2', 'p', MON)).toEqual([])
+    expect(intervalsFor(d, 'a3', 'p', MON)).toEqual([7])
+  })
+})
+
+describe('estudo por outro plano', () => {
+  it('cumpre a meta da rota se for do mesmo tipo e tiver pelo menos metade do tempo', () => {
+    useStore.getState().replaceData(base())
+    const s = useStore.getState()
+    s.applyRoute('p', { ...defaultRoute(getData(), plan, 'personalizada'), topMin: 60, practice: ['b'], practiceMin: 30 }, MON)
+    const doneOf = (id: string) => live(getData().goals).filter((g) => g.topicId === id).map((g) => !!g.done)
+    const log = (topicId: string, type: 'teoria' | 'questoes', minutes: number) => s.saveLog({ date: MON, subjectId: 'a', topicId, type, minutes, qRight: 0, qTotal: 0, pages: 0, note: '' } as Parameters<typeof s.saveLog>[0])
+    log('a2', 'questoes', 60)
+    log('a2', 'teoria', 20)
+    expect(doneOf('a2')).toEqual([false])
+    log('a2', 'teoria', 30)
+    log('b1', 'questoes', 30)
+    expect(doneOf('a2')).toEqual([true])
+    expect(doneOf('b1')).toEqual([true])
+    expect(doneOf('a3')).toEqual([false])
   })
 })
 

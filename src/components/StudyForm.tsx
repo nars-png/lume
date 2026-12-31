@@ -13,7 +13,7 @@ import { isTheory, routineOf, sumErrors } from '../lib/routine'
 import { bulletinGoalOf, bulletinName, isBulletinReading, parseBulletinId } from '../lib/bulletins'
 import { CausePicker } from './CausePicker'
 import { planSubjectOf } from '../lib/stats'
-import { intervalsFor } from '../lib/route'
+import { goalsMetBy, intervalsFor } from '../lib/route'
 
 export const TYPES: { v: StudyType; l: string }[] = [
   { v: 'teoria', l: 'Teoria / aula' },
@@ -88,11 +88,12 @@ export function StudyForm() {
   function save() {
     if (!valid || !subjectId || errorsOver) return
     const realSubject = topicId ? data.topics[topicId]?.subjectId ?? subjectId : subjectId
+    const met = pre.id ? [] : goalsMetBy(data, { topicId, type, minutes, goalId: pre.goalId })
     saveLog(
       { id: pre.id, date, subjectId: realSubject, topicId, type, minutes, qRight: qr, qTotal: qt, pages: parseInt(pages) || 0, note, reviewId: pre.reviewId ?? (revCandidate && markRev ? revCandidate.id : undefined), goalId: pre.goalId, routine: pre.routine, bulletinId: pre.bulletinId, createdAt: pre.createdAt, errors: sumErrors(errors) ? errors : undefined },
       { markDone, reviews: pre.id || !topicId || !schedOn || !ivs.length ? 'no' : 'yes', intervals: ivs, questions: nextDay && askQ, bulletinReviews: reading && schedOn ? ivs : [] }
     )
-    notify(reading ? `Informativo ${bulletin} lido em ${fmtDate(date)}.` : sharedWith.length > 1 ? `Estudo registrado. Contou para ${sharedWith.length} planos.` : 'Estudo registrado.')
+    notify(reading ? `Informativo ${bulletin} lido em ${fmtDate(date)}.` : met.length ? `Estudo registrado. Também cumpriu a meta deste assunto no plano ${met.map((g) => data.plans[g.planId!]?.name).join(' e ')}.` : sharedWith.length > 1 ? `Estudo registrado. Contou para ${sharedWith.length} planos.` : 'Estudo registrado.')
     close()
   }
 

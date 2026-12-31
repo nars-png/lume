@@ -7,13 +7,13 @@
 //
 // Cada dia recebe conteúdo novo só no tempo que sobra depois das questões e revisões que os tópicos
 // já agendados vão gerar, então a data final conta com elas.
-import type { Data, Goal, ID, Plan, RouteConfig, RouteKind } from '../types'
+import type { Data, Goal, ID, Plan, RouteConfig, RouteKind, StudyLog, TopicTreatment } from '../types'
 import { addDays, parseISO } from './date'
 import { isPending, isStudyDay, rulesOf } from './goals'
-import { holdOf } from './hold'
+import { goalVisible, holdOf } from './hold'
 import { fmtRel, hasRelevance, relUnit } from './relevance'
 import { effectiveReviews } from './reviews'
-import { reviewMinutes, routineOf } from './routine'
+import { isTheory, reviewMinutes, routineOf } from './routine'
 import { NEW_TOPICS } from './editaisData'
 import { TOPIC_GUIDE } from './topicGuide'
 
@@ -93,6 +93,7 @@ function topOf(items: Item[], plan: Plan, cfg: RouteConfig): Set<ID> {
     if (x.rel > 0 && acc < (total * cfg.cut) / 100 - 1e-9) out.add(x.id)
     acc += x.rel
   }
+  for (const x of items) if (cfg.custom?.[x.id]?.must) out.add(x.id)
   for (const [id, pin] of Object.entries(cfg.pins)) {
     if (pin === 'top') out.add(id)
     else out.delete(id)
@@ -123,6 +124,16 @@ function byEdital(items: Item[]): Item[] {
 }
 
 export type Level = 'top' | 'low'
+
+/** Tratamento de um tópico: o ajuste dele, depois a regra da disciplina, depois a faixa de cobrança. */
+export function treatmentOf(cfg: RouteConfig, topicId: ID, subjectId: ID, level: Level): Required<Omit<TopicTreatment, 'must'>> {
+  const c = cfg.custom?.[topicId]
+  const mode = c?.mode ?? (cfg.practice?.includes(subjectId) ? 'questoes' : 'teoria')
+  const [minutes, intervals] =
+    mode === 'questoes' ? [cfg.practiceMin ?? 30, cfg.practiceIntervals ?? cfg.lowIntervals] : level === 'top' ? [cfg.topMin, cfg.topIntervals] : [cfg.lowMin, cfg.lowIntervals]
+  return { mode, minutes: c?.minutes || minutes, intervals: c?.intervals ?? intervals }
+}
+
 export interface RouteStep {
   topicId: ID
   subjectId: ID
@@ -136,8 +147,8 @@ export interface RouteStep {
 export function routeSteps(data: Data, plan: Plan, cfg: RouteConfig): RouteStep[] {
   const all = planItems(data, plan)
   const top = topOf(all, plan, cfg)
-  const met = new Set(Object.values(data.goals).filter((g) => !g.deleted && g.done && g.planId === plan.id && isScheduled(g)).map((g) => g.topicId))
-  const items = all.filter((x) => !cfg.skip.includes(x.subjectId) && !data.topics[x.id].done && !met.has(x.id))
+  const met = metTopics(data, plan.id)
+  const items = all.filter((x) => !cfg.skip.includes(x.subjectId) && cfg.custom?.[x.id]?.mode !== 'fora' && !data.topics[x.id].done && !met.has(x.id))
   const sort = cfg.order === 'relevancia' ? byRelevance : byEdital
   const first = new Set(cfg.first)
   const block = (x: Item) => {
@@ -163,11 +174,14 @@ export function routeSteps(data: Data, plan: Plan, cfg: RouteConfig): RouteStep[
 /** Metas do cronograma automático (de uma rota ou do import, que usa "Volta N" nas orientações e "Revisão da volta N"). As criadas à mão ficam. */
 export const isScheduled = (g: Goal) => !!g.route || /^Volta \d+/.test(g.note) || /^Revisão da volta \d+/.test(g.title)
 
+/** tópicos do plano cuja meta do cronograma já foi cumprida */
+const metTopics = (data: Data, planId: ID) => new Set(Object.values(data.goals).filter((g) => !g.deleted && g.done && g.planId === planId && isScheduled(g)).map((g) => g.topicId))
+
 export const replaceableGoals = (data: Data, planId: ID) => Object.values(data.goals).filter((g) => g.planId === planId && isPending(g) && isScheduled(g))
 
 export interface RouteDay {
   date: string
-  steps: (RouteStep & { minutes: number })[]
+  steps: (RouteStep & { minutes: number; mode: 'teoria' | 'questoes'; intervals: number[] })[]
 }
 
 export interface RoutePreview {
@@ -182,11 +196,20 @@ export interface RoutePreview {
   half: number | null
   /** não coube em cinco anos: o tempo do dia não comporta esta rota */
   tooLong: boolean
+  /** com data final: os tópicos que não couberam, na ordem em que entrariam */
+  left: RouteStep[]
+  /** % da relevância do plano que está no cronograma ou já foi estudada */
+  covered: number | null
 }
 
 /** novos tópicos por dia, para o dia seguinte não virar só questões */
 const MAX_PER_DAY = 3
 const MAX_DAYS = 365 * 5
+/** com tempo ou data limitados, quantos tópicos à frente procurar um que caiba na sobra do dia */
+const LOOKAHEAD = 8
+/** parte do tempo do plano que pode ir para conteúdo novo num dia, e o mínimo em minutos */
+const NEW_SHARE = 2 / 3
+const MIN_NEW = 60
 
 /** `extra`: minutos a mais por dia, para comparar datas */
 export function routePreview(data: Data, plan: Plan, cfg: RouteConfig, start: string, t: string, extra = 0): RoutePreview {
@@ -194,65 +217,98 @@ export function routePreview(data: Data, plan: Plan, cfg: RouteConfig, start: st
   const rt = routineOf(data.settings)
   const { capacity: limit, restDays } = rulesOf(data.settings)
   const capacity = limit + extra
+  const dayMin = cfg.dayMin ? cfg.dayMin + extra : null
   const load = new Map<string, number>()
   const plus = (d: string, m: number) => load.set(d, (load.get(d) ?? 0) + m)
+  // com tempo só deste plano, o que é dos outros gasta primeiro o resto do dia
+  const others = new Map<string, number>()
+  const inPlan = new Set(plan.subjects.flatMap((ps) => ps.topicIds))
+  const book = (d: string, m: number, mine: boolean) => (dayMin == null || mine ? plus(d, m) : others.set(d, (others.get(d) ?? 0) + m))
   // o que já está marcado: revisões pendentes e metas que não serão substituídas
   for (const r of effectiveReviews(Object.values(data.reviews).filter((x) => !x.deleted), t)) {
     if (r.status !== 'pendente') continue
     const due = r.dueDate < t ? t : r.dueDate
-    if (due >= start) plus(due, reviewMinutes(r, rt))
+    if (due >= start) book(due, reviewMinutes(r, rt), inPlan.has(r.topicId))
   }
   const replaced = new Set(replaceableGoals(data, plan.id).map((g) => g.id))
-  for (const g of Object.values(data.goals)) if (isPending(g) && !replaced.has(g.id) && g.date >= start) plus(g.date, g.minutes)
+  for (const g of Object.values(data.goals)) if (isPending(g) && !replaced.has(g.id) && g.date >= start && goalVisible(data, g)) book(g.date, g.minutes, g.planId === plan.id)
 
   const days: RouteDay[] = []
   let backlog = 0
-  let i = 0
+  let othersBacklog = 0
+  const queue = [...steps]
+  const waiting = new Set(queue.map((s) => s.topicId))
+  const looks = dayMin != null || cfg.until ? LOOKAHEAD : 1
   let d = start
-  for (let n = 0; i < steps.length && n < MAX_DAYS; n++, d = addDays(d, 1)) {
+  for (let n = 0; queue.length && n < MAX_DAYS && !(cfg.until && d > cfg.until); n++, d = addDays(d, 1)) {
     const dow = parseISO(d).getDay()
     const special = (rt.mockDay === dow ? rt.mockMin : 0) + (rt.errorsDay === dow ? rt.errorsMin : 0)
-    const time = isStudyDay(d, restDays) ? Math.max(0, capacity - special) : 0
+    const open = isStudyDay(d, restDays) ? Math.max(0, capacity - special) : 0
+    const othersNeed = othersBacklog + (others.get(d) ?? 0)
+    othersBacklog = Math.max(0, othersNeed - open)
+    const time = dayMin == null ? open : Math.min(Math.max(0, open - othersNeed), Math.max(0, dayMin - special))
     const need = backlog + (load.get(d) ?? 0)
     backlog = Math.max(0, need - time)
     let free = Math.max(0, time - need)
     if (rt.mockDay === dow) continue // dia do simulado não recebe conteúdo novo
     const day: RouteDay = { date: d, steps: [] }
-    while (i < steps.length && day.steps.length < MAX_PER_DAY) {
-      const s = steps[i]
-      const minutes = s.level === 'top' ? cfg.topMin : cfg.lowMin
-      // tópico maior que um dia inteiro fica sozinho num dia livre
-      if (minutes > free && !(minutes > capacity && !day.steps.length && time > 0 && free === time)) break
-      day.steps.push({ ...s, minutes })
+    // com tempo limitado, sobra parte do dia para as revisões que virão, em vez de semanas só com elas
+    if (dayMin != null) free = Math.min(free, Math.max(MIN_NEW, dayMin * NEW_SHARE))
+    while (queue.length && day.steps.length < MAX_PER_DAY) {
+      const fits = (s: RouteStep, k: number) => {
+        const { minutes } = treatmentOf(cfg, s.topicId, s.subjectId, s.level)
+        // tópico maior que um dia inteiro fica sozinho num dia livre
+        if (minutes > free && !(minutes > Math.min(capacity, dayMin ?? capacity) && !day.steps.length && time > 0 && need === 0)) return false
+        // a base ainda não estudada continua vindo antes
+        return k === 0 || !waiting.has(TOPIC_GUIDE[s.topicId]?.base ?? '')
+      }
+      const at = queue.slice(0, looks).findIndex(fits)
+      if (at < 0) break
+      const [s] = queue.splice(at, 1)
+      waiting.delete(s.topicId)
+      const { minutes, intervals: ivs, mode } = treatmentOf(cfg, s.topicId, s.subjectId, s.level)
+      day.steps.push({ ...s, minutes, mode: mode === 'questoes' ? 'questoes' : 'teoria', intervals: ivs })
       free = Math.max(0, free - minutes)
-      i++
-      const ivs = s.level === 'top' ? cfg.topIntervals : cfg.lowIntervals
-      for (const iv of ivs) plus(addDays(d, iv), iv === 1 && rt.nextDayQuestions ? rt.questionsMin : rt.reviewMin)
-      if (rt.nextDayQuestions && !ivs.includes(1)) plus(addDays(d, 1), rt.questionsMin)
+      const theory = mode === 'teoria'
+      for (const iv of ivs) plus(addDays(d, iv), theory && iv === 1 && rt.nextDayQuestions ? rt.questionsMin : rt.reviewMin)
+      if (theory && rt.nextDayQuestions && !ivs.includes(1)) plus(addDays(d, 1), rt.questionsMin)
     }
     if (day.steps.length) days.push(day)
   }
-  const total = steps.reduce((a, s) => a + s.rel, 0)
-  const half = steps.slice(0, Math.ceil(steps.length / 2)).reduce((a, s) => a + s.rel, 0)
+  // só entra na conta o que foi agendado (sem data final, é tudo)
+  const placed = days.flatMap((x) => x.steps)
+  const total = placed.reduce((a, s) => a + s.rel, 0)
+  const all = planItems(data, plan)
+  const pending = new Set(steps.map((s) => s.topicId))
+  const planned = new Set(placed.map((s) => s.topicId))
+  // fora do cronograma: o que não coube e o que ela tirou sem ter estudado
+  const met = metTopics(data, plan.id)
+  const seen = all.filter((x) => planned.has(x.id) || (!pending.has(x.id) && (data.topics[x.id].done || met.has(x.id))))
+  const allRel = all.reduce((a, x) => a + x.rel, 0)
+  const half = placed.slice(0, Math.ceil(placed.length / 2)).reduce((a, s) => a + s.rel, 0)
   return {
     days,
-    count: steps.length,
-    top: steps.filter((s) => s.level === 'top').length,
+    count: placed.length,
+    top: placed.filter((s) => s.level === 'top').length,
     last: days[days.length - 1]?.date ?? null,
     topLast: days.filter((x) => x.steps.some((s) => s.level === 'top')).pop()?.date ?? null,
     half: total ? Math.round((100 * half) / total) : null,
-    tooLong: i < steps.length,
+    tooLong: !cfg.until && queue.length > 0,
+    left: cfg.until ? queue : [],
+    covered: allRel ? Math.round((100 * seen.reduce((a, x) => a + x.rel, 0)) / allRel) : null,
   }
 }
 
-function stepNote(data: Data, plan: Plan, cfg: RouteConfig, s: RouteStep): string {
+function stepNote(data: Data, plan: Plan, cfg: RouteConfig, s: RouteDay['steps'][number]): string {
   const lei = TOPIC_GUIDE[s.topicId]?.lei ?? EDITAL_LEI.get(s.topicId)
   const top = s.level === 'top'
   return [
     `Rota ${ROUTE_LABEL[cfg.kind]} · ${hasRelevance(plan) ? `${top ? 'prioritário' : 'menos cobrado'} (${fmtRel(s.rel)} ${relUnit(plan)})` : plan.name}`,
     ...(s.baseOf ? [`Vem antes porque é base de: ${data.topics[s.baseOf]?.title}.`] : []),
     ...(lei ? [`Lei seca: ${lei}.`] : []),
-    top ? 'Teoria no PDF resumido e a lei seca. As questões deste assunto ficam para o dia seguinte.' : 'Leitura rápida: só o PDF resumido e os artigos principais. As questões ficam para o dia seguinte.',
+    s.mode === 'questoes'
+      ? 'Direto para as questões: cerca de 15 deste assunto. Abaixo de 70% de acerto, leia o PDF resumido e a lei seca só dos pontos que errou.'
+      : top ? 'Teoria no PDF resumido e a lei seca. As questões deste assunto ficam para o dia seguinte.' : 'Leitura rápida: só o PDF resumido e os artigos principais. As questões ficam para o dia seguinte.',
   ].join('\n')
 }
 
@@ -263,7 +319,7 @@ export function routeGoals(data: Data, plan: Plan, cfg: RouteConfig, preview: Ro
   const kept = new Map<string, number>()
   for (const g of Object.values(data.goals)) if (!g.deleted && !replaced.has(g.id)) kept.set(g.date, Math.max(kept.get(g.date) ?? 0, g.order + 1))
   return preview.days.flatMap((day) =>
-    day.steps.map((s, i) => ({ date: day.date, order: (kept.get(day.date) ?? 0) + i, kind: 'estudo' as const, title: '', subjectId: s.subjectId, topicId: s.topicId, minutes: s.minutes, note: stepNote(data, plan, cfg, s), planId: plan.id, route: routeId }))
+    day.steps.map((s, i) => ({ date: day.date, order: (kept.get(day.date) ?? 0) + i, kind: s.mode === 'questoes' ? ('questoes' as const) : ('estudo' as const), title: '', subjectId: s.subjectId, topicId: s.topicId, minutes: s.minutes, note: stepNote(data, plan, cfg, s), planId: plan.id, route: routeId }))
   )
 }
 
@@ -280,10 +336,21 @@ export function intervalsFor(data: Data, topicId: ID | null, planId: ID | null, 
     if (!p?.route || p.deleted) continue
     const items = planItems(data, p)
     if (!items.some((x) => x.id === topicId)) continue
-    const ivs = topOf(items, p, p.route).has(topicId) ? p.route.topIntervals : p.route.lowIntervals
+    const item = items.find((x) => x.id === topicId)!
+    const ivs = treatmentOf(p.route, topicId, item.subjectId, topOf(items, p, p.route).has(topicId) ? 'top' : 'low').intervals
     if (!best || ivs.length > best.length) best = ivs
   }
   return best ?? base
+}
+
+/**
+ * Metas de rota que um estudo cumpre sem ter sido aberto por elas: o mesmo assunto, do mesmo jeito (teoria ou
+ * questões) e por pelo menos metade do tempo. É assim que o que ela estuda por um plano conta no cronograma do outro.
+ */
+export function goalsMetBy(data: Data, l: Pick<StudyLog, 'topicId' | 'type' | 'minutes' | 'goalId'>): Goal[] {
+  if (!l.topicId || l.goalId) return []
+  const kind = isTheory(l.type) ? 'estudo' : l.type === 'questoes' ? 'questoes' : null
+  return Object.values(data.goals).filter((g) => !!g.route && isPending(g) && g.topicId === l.topicId && g.kind === kind && l.minutes >= g.minutes / 2 && goalVisible(data, g))
 }
 
 /** Dá para desfazer enquanto nenhuma meta da rota foi cumprida. */

@@ -7,7 +7,7 @@ import { restartCycle, resumePreview, type ResumeOptions } from './lib/hold'
 import { COLLECTIONS } from './types'
 import { addDays, today } from './lib/date'
 import { isTheory, routineOf } from './lib/routine'
-import { canUndoRoute, intervalsFor, replaceableGoals, routeGoals, routePreview } from './lib/route'
+import { canUndoRoute, goalsMetBy, intervalsFor, replaceableGoals, routeGoals, routePreview } from './lib/route'
 import { isBulletinReading, parseBulletinId } from './lib/bulletins'
 import { normPalette, type PaletteId } from './themes'
 import { DEFAULT_SOUNDS, type SoundSettings } from './lib/sounds'
@@ -285,6 +285,7 @@ export const useStore = create<Store>()(
             else put('reviews', { id: uid(), updatedAt: now(), topicId: l.topicId, subjectId: l.subjectId, intervalDays: 1, sourceDate: l.date, dueDate: due, status: 'pendente', kind: 'questoes' })
           }
           if (l.goalId) get().setGoalDone(l.goalId, true)
+          else if (isNew) goalsMetBy(getData(), l as StudyLog).forEach((g) => get().setGoalDone(g.id, true))
           if (l.bulletinId && isBulletinReading(l)) {
             const bid = l.bulletinId
             get().readBulletin(bid, l.date)
