@@ -33,7 +33,7 @@ export const FAMILIES: Family[] = [
   { id: 'virada', name: 'Amanhecer', rule: 'Matérias que estavam abaixo do seu mínimo e subiram pelo menos 10 pontos acima dele. Conta a partir de 20 questões antes e 30 depois.', levels: [1, 2, 4, 7, 10], unit: ['matéria', 'matérias'] },
   { id: 'dominio', name: 'Constelação', rule: 'Assuntos com 80% de acerto ou mais nas últimas 15 questões. Refazer erros antigos não conta.', levels: [3, 10, 25, 50, 100, 150], unit: ['assunto', 'assuntos'] },
   { id: 'acertos', name: 'Vaga-lumes', rule: 'Questões certas. A errada não soma aqui, mas pode virar um fósforo depois.', levels: [100, 500, 1000, 2500, 5000, 10000], unit: ['acerto', 'acertos'] },
-  { id: 'simulados', name: 'Farol', rule: 'Dias em que você fez simulado.', levels: [1, 4, 8, 16, 30], unit: ['simulado', 'simulados'] },
+  { id: 'simulados', name: 'Farol', rule: 'Simulados feitos, de qualquer concurso.', levels: [1, 4, 8, 16, 30], unit: ['simulado', 'simulados'] },
   { id: 'corte', name: 'Acima da linha', rule: 'Sua melhor nota em um simulado de 30 questões ou mais. O corte do ENAP é 60%.', levels: [60, 70, 80], unit: ['ponto', 'pontos'], percent: true },
   { id: 'informativos', name: 'Luz de leitura', rule: 'Informativos do STF e do STJ lidos.', levels: [1, 5, 15, 30, 60], unit: ['informativo', 'informativos'] },
   { id: 'desafios', name: 'Fogueira', rule: 'Desafios concluídos.', levels: [1, 3, 6, 12, 24], unit: ['desafio', 'desafios'] },
@@ -152,15 +152,17 @@ function tracks(data: Data, t: string): Record<FamilyId, Track> {
     onTime.set(`${r.topicId} ${r.doneAt}`, r.doneAt)
   }
 
-  const mocks = new Map<string, { r: number; q: number }>()
+  // um simulado por dia e concurso: as notas de dois concursos no mesmo dia não se misturam
+  const mocks = new Map<string, { date: string; r: number; q: number }>()
   for (const l of logs.filter((x) => x.routine === 'simulado')) {
-    const m = mocks.get(l.date) ?? { r: 0, q: 0 }
-    mocks.set(l.date, { r: m.r + l.qRight, q: m.q + l.qTotal })
+    const key = `${l.date} ${l.mockPlan ?? ''}`
+    const m = mocks.get(key) ?? { r: 0, q: 0 }
+    mocks.set(key, { date: l.date, r: m.r + l.qRight, q: m.q + l.qTotal })
   }
   const cut: Track = []
-  for (const [date, m] of mocks) {
+  for (const m of mocks.values()) {
     const pct = m.q >= MOCK_MIN ? Math.floor((100 * m.r) / m.q) : 0
-    if (pct > (cut.at(-1)?.value ?? 0)) cut.push({ date, value: pct })
+    if (pct > (cut.at(-1)?.value ?? 0)) cut.push({ date: m.date, value: pct })
   }
 
   const min = data.settings.minScore ?? 70
@@ -194,7 +196,7 @@ function tracks(data: Data, t: string): Record<FamilyId, Track> {
     sequencia: streakTrack(days, rest),
     revisoes: each([...onTime.values()]),
     erros: sum(logs.map((l) => ({ date: l.date, n: l.redo?.right ?? 0 }))),
-    simulados: each([...mocks.keys()]),
+    simulados: each([...mocks.values()].map((m) => m.date)),
     corte: cut,
     virada: each(turned),
     acertos: sum(logs.map((l) => ({ date: l.date, n: l.qRight }))),

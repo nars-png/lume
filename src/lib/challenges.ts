@@ -59,7 +59,7 @@ function measure(data: Data, c: Challenge, logs: StudyLog[], until: string): Tar
         break
       }
       case 'erros': value = add((l) => l.redo?.right ?? 0); break
-      case 'simulados': value = new Set(ls.filter((l) => l.routine === 'simulado').map((l) => l.date)).size; break
+      case 'simulados': value = new Set(ls.filter((l) => l.routine === 'simulado').map((l) => `${l.date} ${l.mockPlan ?? ''}`)).size; break
       case 'revisoes': value = new Set(live(data.reviews).filter((r) => r.status === 'feita' && inside(r.doneAt)).map((r) => `${r.topicId} ${r.doneAt}`)).size; break
       case 'metas': value = live(data.goals).filter((x) => x.done && (!c.planId || x.planId === c.planId) && inside(x.doneAt)).length; break
     }

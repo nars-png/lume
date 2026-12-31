@@ -44,6 +44,11 @@ describe('medalhas', () => {
     expect(of(d, 'simulados').value).toBe(2)
     expect(of(d, 'corte')).toMatchObject({ value: 62, level: 1 })
   })
+  it('simulados de dois concursos no mesmo dia não misturam as notas', () => {
+    const m = (mockPlan: string, qRight: number) => log('2027-01-10', { routine: 'simulado', mockPlan, qRight, qTotal: 40 })
+    const d = base([m('enap', 32), m('ufc', 16)])
+    expect([of(d, 'simulados').value, of(d, 'corte').value]).toEqual([2, 80])
+  })
   it('recomeço pede pausa de verdade e três dias na volta', () => {
     expect(of(base(['2027-01-04', '2027-01-08', '2027-01-09', '2027-01-11'].map((x) => log(x))), 'recomeco').level).toBe(0)
     expect(of(base(['2027-01-04', '2027-01-09', '2027-01-11', '2027-01-12'].map((x) => log(x))), 'recomeco').dates).toEqual(['2027-01-12'])
