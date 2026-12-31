@@ -11,6 +11,9 @@ import { cycleProgress } from './Cycle'
 import { TodayPanel, goalsInScope } from '../components/Goals'
 import { RemindersCard } from '../components/Reminders'
 import { BulletinCard } from '../components/Bulletins'
+import { SundayBalance } from '../components/Balance'
+import { BackupNotice } from '../components/Backup'
+import { isSunday } from '../lib/balance'
 import { WeeklyGoalsModal } from '../components/WeeklyGoals'
 import { weeklyTargets } from '../lib/weekly'
 import { holdOf } from '../lib/hold'
@@ -97,6 +100,8 @@ export default function Home() {
           </div>
         </div>
       </div>
+
+      {isSunday(t) ? <SundayBalance /> : <BackupNotice />}
 
       <div className="card">
         <div className="card-h">

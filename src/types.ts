@@ -323,6 +323,8 @@ export interface Settings {
   fixes?: string[]
   /** desempenho mínimo desejado nas questões (%), usado no filtro do edital (padrão 70) */
   minScore?: number
+  /** dia do último backup salvo, em qualquer aparelho (YYYY-MM-DD) */
+  lastBackup?: string
 }
 
 export interface Data {

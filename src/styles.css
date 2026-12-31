@@ -813,6 +813,21 @@ table.t.cg-top th:last-child { text-align: right; }
 .plan-group + .plan-group { margin-top: 14px; }
 .plan-group > h2 { gap: 8px; font-size: 1.25rem; }
 
+/* Balanço da semana e lembrete de backup */
+.backup-note { gap: 10px; padding: 10px 16px; }
+.backup-note .grow { min-width: 200px; }
+.bal-tip { gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.bal-tip .grow { min-width: 220px; }
+.bal-ahead { margin-top: 12px; }
+.bal-late { gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+.bal-late:first-child { border-top: 0; }
+.bal-late .grow { min-width: 180px; }
+.bal-line { padding: 6px 0; min-height: 34px; }
+.bal-sum { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+.bal-sum b { font-size: 1.15rem; font-weight: 500; }
+table.t.bal-subj th, table.t.bal-subj td { padding: 7px 8px; }
+table.t.bal-subj th:first-child, table.t.bal-subj td:first-child { padding-left: 0; }
+
 /* caderno de erros: origem dos erros */
 .why { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 20px 28px; }
 .why-pct { font-size: 1.9rem; line-height: 1.15; }
