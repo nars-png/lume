@@ -187,7 +187,7 @@ export function RouteModal({ plan, onClose }: { plan: Plan; onClose: () => void 
         <>
           <div className="route-kpis">
             <div><span className="label">Tópicos</span><b>{pv.count}</b><span className="xs muted">{hasRel ? `${pv.top} prioritários` : 'todos com o mesmo peso'}</span></div>
-            {cfg.until && pv.covered != null && <div><span className="label">Cobertura</span><b>{pv.covered}%</b><span className="xs muted">do que mais cai, até {fmtDate(cfg.until)}</span></div>}
+            {cfg.until && pv.covered != null && <div><span className="label">Cobertura</span><b>{pv.covered}%</b><span className="xs muted">{plan.nucleus ? 'do que está no núcleo' : 'do que mais cai'}, até {fmtDate(cfg.until)}</span></div>}
             {!cfg.until && pv.half != null && <div><span className="label">Na metade</span><b>{pv.half}%</b><span className="xs muted">do que mais cai já visto</span></div>}
             {!cfg.until && hasRel && pv.topLast && <div><span className="label">Prioritários até</span><b>{fmtDate(pv.topLast)}</b><span className="xs muted">de {pv.topLast.slice(0, 4)}</span></div>}
             {!cfg.until && pv.last && <div><span className="label">Tudo até</span><b>{fmtDate(pv.last)}</b><span className="xs muted">de {pv.last.slice(0, 4)}</span></div>}
