@@ -9,6 +9,7 @@ import { fmtDate, fmtMin, monthYear, startOfWeek, today } from '../lib/date'
 import { bulletinForecast, bulletinGoalOf, bulletinId, bulletinName, bulletinStreak, bulletinUrl, bulletinWeek, changePace, fixedPace, isBulletinReading, weekTarget, COURTS, COURT_LABEL, YEARS, type BulletinRef } from '../lib/bulletins'
 import { routineOf } from '../lib/routine'
 import type { BulletinGoal, Data } from '../types'
+import { DateField } from './DateField'
 
 /** disciplina sugerida no registro; ela pode trocar no formulário */
 function guessSubject(data: Data, b: BulletinRef) {
@@ -221,7 +222,7 @@ export function BulletinModal({ onClose }: { onClose: () => void }) {
       <label className="check"><input type="checkbox" checked={!!g.extraFrom} onChange={(e) => upd({ extraFrom: e.target.checked ? '2027-03-01' : null })} /> Acelerar os atrasados a partir de uma data</label>
       {g.extraFrom && (
         <div className="grid g3">
-          <label className="field"><span>A partir de</span><input className="in" type="date" value={g.extraFrom} onChange={(e) => e.target.value && upd({ extraFrom: e.target.value })} /></label>
+          <label className="field"><span>A partir de</span><DateField value={g.extraFrom} onChange={(v) => v && upd({ extraFrom: v })} /></label>
           {COURTS.map((c) => <div key={c}>{num(`${COURT_LABEL[c]} a mais`, g.extra[c], (n) => upd({ extra: { ...g.extra, [c]: n } }))}</div>)}
         </div>
       )}

@@ -8,6 +8,7 @@ import { addDays, fmtDate, today, weekday } from '../lib/date'
 import { isPending } from '../lib/goals'
 import { holdLabel, holdOf, resumeLabel, resumePreview } from '../lib/hold'
 import type { Plan } from '../types'
+import { DateField } from './DateField'
 
 type Tab = 'pausar' | 'parar' | 'continuar' | 'recomecar' | 'encerrar' | 'apagar'
 const LABEL: Record<Tab, string> = { pausar: 'Pausar', parar: 'Parar', continuar: 'Continuar', recomecar: 'Recomeçar', encerrar: 'Encerrar', apagar: 'Apagar' }
@@ -92,7 +93,7 @@ export function PlanStatusModal({ plan, onClose }: { plan: Plan; onClose: () => 
         </div>
       )}
       {dated && !open && (
-        <label className="field"><span>{restarts ? 'Recomeçar em' : 'Continuar em'}</span><input className="in" type="date" min={minDate} value={date} onChange={(e) => setPicked(e.target.value)} /></label>
+        <label className="field"><span>{restarts ? 'Recomeçar em' : 'Continuar em'}</span><DateField min={minDate} value={date} onChange={(v) => setPicked(v)} /></label>
       )}
       {dated && !stopping && date !== t && <div><button className="btn sm" onClick={() => setPicked(t)}>Voltar hoje</button></div>}
       {restarts && !open && (
