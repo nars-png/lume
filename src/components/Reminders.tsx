@@ -13,15 +13,15 @@ import type { CalEvent } from '../types'
 const nowHM = (d = new Date()) => `${pad(d.getHours())}:${pad(d.getMinutes())}`
 
 /** Criar ou editar um lembrete (ou prova) do calendário. */
-export function ReminderForm({ event, date, time: initialTime, onClose }: { event?: CalEvent; date?: string; time?: string; onClose: () => void }) {
+export function ReminderForm({ event, draft, date, time: initialTime, onClose }: { event?: CalEvent; /** lembrete novo já preenchido */ draft?: Partial<CalEvent>; date?: string; time?: string; onClose: () => void }) {
   const st = useStore()
   const { data, scope } = useScope()
   const notify = useUI((s) => s.notify)
-  const [title, setTitle] = useState(event?.title ?? '')
-  const [d, setD] = useState(event?.date ?? date ?? today())
-  const [time, setTime] = useState(event?.time ?? initialTime ?? '')
+  const [title, setTitle] = useState(event?.title ?? draft?.title ?? '')
+  const [d, setD] = useState(event?.date ?? draft?.date ?? date ?? today())
+  const [time, setTime] = useState(event?.time ?? draft?.time ?? initialTime ?? '')
   const [kind, setKind] = useState<CalEvent['kind']>(event?.kind ?? 'lembrete')
-  const [note, setNote] = useState(event?.note ?? '')
+  const [note, setNote] = useState(event?.note ?? draft?.note ?? '')
   const [alarm, setAlarm] = useState(event?.notify ?? true)
   const [perm, setPerm] = useState(permission())
   const subscribed = !!thisDevice(data.devices)
@@ -29,14 +29,14 @@ export function ReminderForm({ event, date, time: initialTime, onClose }: { even
   async function save() {
     const changedWhen = event && (event.date !== d || (event.time ?? '') !== time)
     st.saveEvent({
-      ...(event ?? {}),
+      ...(event ?? (draft?.id ? { id: draft.id } : {})),
       title: title.trim(),
       date: d,
       time: time || undefined,
       kind,
       note: note.trim() || undefined,
       notify: !!time && alarm,
-      planId: event ? event.planId : scope.plan?.id,
+      planId: event ? event.planId : draft ? draft.planId : scope.plan?.id,
       // mudou a data/hora: pode avisar de novo
       notifiedAt: changedWhen ? undefined : event?.notifiedAt,
     })

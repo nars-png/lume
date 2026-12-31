@@ -15,6 +15,7 @@ import { today } from './lib/date'
 import { TEC_RELEVANCE, UFC_RELEVANCE } from './lib/relevanceData'
 import Home from './pages/Home'
 import Plans from './pages/Plans'
+import Careers from './pages/Careers'
 import Edital from './pages/Edital'
 import Catalog from './pages/Catalog'
 import CyclePage from './pages/Cycle'
@@ -30,6 +31,7 @@ import { Picker } from './components/Picker'
 const NAV: { p: Page; l: string; i: string; sub: string }[] = [
   { p: 'inicio', l: 'Início', i: 'home', sub: 'O que vamos estudar hoje?' },
   { p: 'planos', l: 'Planos', i: 'folder', sub: 'Seus concursos. O estudo de um tópico vale para todos os planos que o têm.' },
+  { p: 'cargos', l: 'Comparar cargos', i: 'compare', sub: 'AGU, PF, PFN e DPU lado a lado, com as datas de cada concurso' },
   { p: 'edital', l: 'Edital', i: 'list', sub: 'Edital verticalizado: tópicos, progresso e desempenho' },
   { p: 'ciclo', l: 'Ciclo de estudos', i: 'cycle', sub: 'Disciplinas em rodízio, sem depender do dia da semana' },
   { p: 'calendario', l: 'Calendário', i: 'calendar', sub: 'Estudos, revisões, provas e lembretes por dia' },
@@ -46,6 +48,7 @@ const MOBILE_MAIN: Page[] = ['inicio', 'edital', 'revisoes', 'estatisticas']
 function PageView({ page }: { page: Page }) {
   switch (page) {
     case 'planos': return <Plans />
+    case 'cargos': return <Careers />
     case 'edital': return <Edital />
     case 'catalogo': return <Catalog />
     case 'ciclo': return <CyclePage />
@@ -149,9 +152,9 @@ export default function App() {
           <small>Estudos</small>
           <b className="lume-word">Lume</b>
         </div>
-        <nav className="nav">{NAV.slice(0, 10).map(navBtn)}</nav>
+        <nav className="nav">{NAV.slice(0, 11).map(navBtn)}</nav>
         <div className="sep">Organização</div>
-        <nav className="nav">{NAV.slice(10).map(navBtn)}</nav>
+        <nav className="nav">{NAV.slice(11).map(navBtn)}</nav>
         <div className="grow" />
         <div className="sync-pill" title={sync.detail}>
           <span className="dot" style={{ background: sync.color }} /> {sync.label}
