@@ -5,14 +5,16 @@ export type Page = 'inicio' | 'planos' | 'cargos' | 'edital' | 'catalogo' | 'cic
 
 export type StudyPrefill = Partial<StudyLog>
 
+export type StatsTab = 'desempenho' | 'constancia' | 'semana'
+
 interface UI {
   page: Page
   go(p: Page): void
   study: StudyPrefill | null
   openStudy(p?: StudyPrefill): void
   closeStudy(): void
-  statsTab: 'desempenho' | 'constancia'
-  setStatsTab(t: 'desempenho' | 'constancia'): void
+  statsTab: StatsTab
+  setStatsTab(t: StatsTab): void
   toast: string | null
   notify(msg: string): void
   /** dia aberto no Histórico (vindo do calendário); null = todos */
