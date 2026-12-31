@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Data, Plan, Topic } from '../types'
-import { editaisFix } from './editais'
-import { AGU_ORIGINAL, AGU_PLANS, AGU_UNIFICADO, DPU, DPU_REMOVE, ENAP, ENAP_REMOVE, NEW_TOPICS, POLITICAS_ANTIGO } from './editaisData'
+import { editaisFix, pfnFix } from './editais'
+import { AGU_ORIGINAL, AGU_PLANS, AGU_UNIFICADO, DPU, DPU_REMOVE, ENAP, ENAP_REMOVE, NEW_TOPICS, PFN_ESTIMATIVA, PFN_PESOS_ESTIMADOS, POLITICAS_ANTIGO } from './editaisData'
 import { TEC_RELEVANCE } from './relevanceData'
 
 const isNew = new Set(NEW_TOPICS.map((t) => t.id))
@@ -82,4 +82,29 @@ describe('planos conforme os editais de 29/12/2026', () => {
   it('sem os planos jurídicos, não faz nada', () => {
     expect(editaisFix({ ...base(), plans: {} })).toBeNull()
   })
+})
+
+describe('caderno TEC da Fazenda Nacional no lugar da estimativa', () => {
+  const novo = AGU_PLANS.find((p) => p.role === 'Procurador da Fazenda Nacional')!
+  const antes = (): Data => {
+    const d = base()
+    const subjects = novo.subjects.map((ps) => ({ ...ps, weight: PFN_PESOS_ESTIMADOS[ps.subjectId] }))
+    d.plans[novo.id] = { id: novo.id, updatedAt: 1, name: 'PFN', org: '', role: '', color: '', createdAt: '', subjects, relevance: { ...PFN_ESTIMATIVA }, relevanceSource: 'Estimativa' }
+    return d
+  }
+  it('troca todos os números, os pesos e a fonte', () => {
+    const p = pfnFix(antes())!
+    expect(p.relevance).toEqual(novo.relevance)
+    expect(p.subjects).toEqual(novo.subjects)
+    expect(p.relevanceSource).toMatch(/^TEC · Procurador da Fazenda Nacional \(1\.330 questões\)/)
+  })
+  it('mantém o que ela mudou à mão e repetir não altera nada', () => {
+    const d = antes()
+    const [a] = Object.keys(novo.relevance)
+    d.plans[novo.id].relevance![a] = 9
+    d.plans[novo.id].relevance!.meu = 1
+    const p = pfnFix(d)!
+    expect(p.relevance).toEqual({ ...novo.relevance, [a]: 9, meu: 1 })
+  })
+  it('sem o plano neste aparelho, espera', () => expect(pfnFix(base())).toBeNull())
 })
