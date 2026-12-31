@@ -92,6 +92,22 @@ export interface PlanRoute extends RouteConfig {
   prev?: PlanRoute
 }
 
+/** o que entra no núcleo (ver src/lib/nucleus.ts) */
+export type NucleusScope = 'cobrados' | 'equilibrado' | 'tudo'
+
+/** Plano que concilia outros planos e acompanha as mudanças deles */
+export interface Nucleus {
+  /** planos de origem */
+  from: ID[]
+  scope: NucleusScope
+  start: string // YYYY-MM-DD
+  end: string
+  /** relevância gerada da última vez, por tópico; separa o que veio dos planos do que ela mudou à mão */
+  auto: Record<ID, number>
+  /** o conteúdo ou o período mudou depois que a rota foi criada */
+  stale?: boolean
+}
+
 export interface Plan extends Base {
   name: string
   org: string
@@ -112,6 +128,7 @@ export interface Plan extends Base {
   /** 'pontos' = % da nota (provas com pesos diferentes, ex.: UFC); sem valor = % das questões */
   relevanceUnit?: 'pontos'
   route?: PlanRoute
+  nucleus?: Nucleus
 }
 
 export type StudyType = 'teoria' | 'questoes' | 'revisao' | 'leitura' | 'videoaula'

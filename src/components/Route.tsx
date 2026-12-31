@@ -10,6 +10,7 @@ import { rulesOf } from '../lib/goals'
 import { goalVisible, holdOf } from '../lib/hold'
 import { fmtRel, hasRelevance, relUnit } from '../lib/relevance'
 import { suggestedRoute } from '../lib/enapRoute'
+import { nucleusRoute } from '../lib/nucleus'
 import { ROUTES, ROUTE_LABEL, canUndoRoute, defaultRoute, replaceableGoals, routePreview, treatmentOf, type RouteDay, type RouteStep } from '../lib/route'
 import type { ID, Plan, RouteConfig, RouteKind, TopicTreatment } from '../types'
 import { DateField } from './DateField'
@@ -51,12 +52,13 @@ export function RouteModal({ plan, onClose }: { plan: Plan; onClose: () => void 
   const notify = useUI((s) => s.notify)
   const t = today()
   const hasRel = hasRelevance(plan)
-  const [suggested] = useState(() => (plan.route ? null : suggestedRoute(saved, plan, t)))
+  // o núcleo já traz o período; se ele mudou depois do cronograma, a rota segue o período novo
+  const [suggested] = useState((): { cfg: RouteConfig; start: string; dayLimit?: number } | null => (plan.nucleus && (!plan.route || plan.nucleus.stale) ? nucleusRoute(saved, plan, t) : plan.route ? null : suggestedRoute(saved, plan, t)))
   const savedLimit = rulesOf(saved.settings).capacity
   const [limit, setLimit] = useState(() => Math.max(savedLimit, suggested?.dayLimit ?? 0))
   // a prévia já conta com o limite escolhido aqui, que só é salvo junto com o cronograma
   const data = useMemo(() => ({ ...saved, settings: { ...saved.settings, goalDayMin: limit || savedLimit } }), [saved, limit, savedLimit])
-  const [cfg, setCfg] = useState<RouteConfig>(() => plan.route ?? suggested?.cfg ?? defaultRoute(data, plan, hasRel ? 'expressa' : 'tradicional'))
+  const [cfg, setCfg] = useState<RouteConfig>(() => (plan.route && suggested ? { ...plan.route, until: suggested.cfg.until } : plan.route) ?? suggested?.cfg ?? defaultRoute(data, plan, hasRel ? 'expressa' : 'tradicional'))
   const minStart = holdOf(plan, t)?.until ?? t
   const [start, setStart] = useState(suggested && suggested.start > minStart ? suggested.start : minStart)
   const upd = (p: Partial<RouteConfig>) => setCfg((c) => ({ ...c, ...p }))
