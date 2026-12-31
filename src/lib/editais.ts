@@ -2,7 +2,7 @@
 // AGU Unificado dá lugar a três planos (Advogado da União, Procurador Federal e Fazenda Nacional).
 // Arquivo puro: devolve só o que muda. Os ids são fixos, então aplicar em dois aparelhos não duplica nada.
 import type { CalEvent, Data, ID, Plan, PlanSubject, Subject, Topic } from '../types'
-import { AGU_ORIGINAL, AGU_PLANS, AGU_UNIFICADO, DPU, DPU_REMOVE, ENAP, ENAP_REMOVE, LEMBRETE_ENAP, NEW_SUBJECTS, NEW_TOPICS, type EditalPlan } from './editaisData'
+import { AGU_ORIGINAL, AGU_PLANS, AGU_UNIFICADO, DPU, DPU_REMOVE, ENAP, ENAP_REMOVE, LEMBRETE_ENAP, NEW_SUBJECTS, NEW_TOPICS, POLITICAS_ANTIGO, type EditalPlan } from './editaisData'
 import { isPending } from './goals'
 import { TEC_RELEVANCE } from './relevanceData'
 
@@ -89,6 +89,14 @@ export function editaisFix(data: Data): EditaisChange | null {
   }
 
   for (const e of EVENTS) if (!data.events[e.id] && (e.planId === ENAP.id ? hasEnap : hasAgu)) out.events.push({ ...e, updatedAt: 0, kind: 'lembrete' })
+  // o tópico antigo de políticas públicas não fica solto: sai do catálogo se nenhum plano, estudo ou meta usa
+  const old = data.topics[POLITICAS_ANTIGO]
+  const plans = { ...data.plans, ...Object.fromEntries(out.plans.map((p) => [p.id, p])) }
+  const used =
+    Object.values(plans).some((p) => !p.deleted && p.subjects.some((ps) => ps.topicIds.includes(POLITICAS_ANTIGO))) ||
+    [data.logs, data.goals, data.reviews].some((c) => Object.values(c).some((x) => !x.deleted && x.topicId === POLITICAS_ANTIGO)) ||
+    Object.values(data.topics).some((t) => !t.deleted && t.parentId === POLITICAS_ANTIGO)
+  if (old && !old.deleted && !old.done && !used) out.topics.push({ ...old, deleted: true })
   return out
 }
 
