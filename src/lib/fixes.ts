@@ -37,6 +37,8 @@ export const RELEVANCIA_UFC_FIX = 'relevancia-ufc-2026-12'
 /** 22/12/2026: ela pediu o Núcleo Jurídico pausado até 01/03/2027, enquanto a mentoria da UFC vem primeiro. */
 export const PAUSA_NUCLEO_FIX = 'pausa-nucleo-2026-12'
 export const PAUSA_NUCLEO = { planId: '1c02de5f-9b0c-5bd0-b0d1-3d519110b9c0', until: '2027-03-01' }
+/** 31/12/2026: pausado sem data de volta, até ela escolher a carreira depois do ENAP. */
+export const NUCLEO_SEM_DATA_FIX = 'pausa-nucleo-sem-data-2026-12'
 
 export function relevanceFix(data: Data, table: Record<string, { source: string; unit?: 'pontos'; values: Record<string, number> }>): Plan[] {
   const out: Plan[] = []
