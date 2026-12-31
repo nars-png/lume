@@ -808,3 +808,7 @@ table.t.cg-top th:last-child { text-align: right; }
 .redo-box { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--accent-soft); }
 .redo-box .grow { min-width: 200px; }
 .redo-box .field { width: 190px; }
+
+/* Planos agrupados por status */
+.plan-group + .plan-group { margin-top: 14px; }
+.plan-group > h2 { gap: 8px; font-size: 1.25rem; }
