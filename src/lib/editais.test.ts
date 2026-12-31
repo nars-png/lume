@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Data, Plan, Topic } from '../types'
 import { editaisFix } from './editais'
-import { AGU_ORIGINAL, AGU_PLANS, AGU_UNIFICADO, DPU, DPU_REMOVE, ENAP, ENAP_REMOVE, NEW_TOPICS } from './editaisData'
+import { AGU_ORIGINAL, AGU_PLANS, AGU_UNIFICADO, DPU, DPU_REMOVE, ENAP, ENAP_REMOVE, NEW_TOPICS, POLITICAS_ANTIGO } from './editaisData'
 import { TEC_RELEVANCE } from './relevanceData'
 
 const isNew = new Set(NEW_TOPICS.map((t) => t.id))
@@ -70,6 +70,14 @@ describe('planos conforme os editais de 29/12/2026', () => {
     expect(again.topics).toEqual([])
     expect(again.events).toEqual([])
     expect(again.plans.map((p) => p.id)).toEqual([DPU.id, ENAP.id])
+  })
+  it('catálogo alinhado: nenhum tópico novo fica fora dos planos, e o antigo de políticas públicas só sai se não é usado', () => {
+    const all = new Set([ENAP, DPU, ...AGU_PLANS].flatMap((p) => p.subjects.flatMap((s) => s.topicIds)))
+    expect(NEW_TOPICS.filter((t) => !all.has(t.id))).toEqual([])
+    const d = base()
+    expect(editaisFix(d)!.topics.find((t) => t.id === POLITICAS_ANTIGO)?.deleted).toBe(true)
+    d.topics[POLITICAS_ANTIGO].done = true
+    expect(editaisFix(d)!.topics.some((t) => t.id === POLITICAS_ANTIGO)).toBe(false)
   })
   it('sem os planos jurídicos, não faz nada', () => {
     expect(editaisFix({ ...base(), plans: {} })).toBeNull()
