@@ -28,6 +28,8 @@ import Errors from './pages/Errors'
 import BulletinsPage from './pages/Bulletins'
 import History from './pages/History'
 import Stats from './pages/Stats'
+import Achievements from './pages/Achievements'
+import { MedalWatcher } from './components/Medal'
 import SettingsPage from './pages/Settings'
 import { Picker } from './components/Picker'
 
@@ -43,6 +45,7 @@ const NAV: { p: Page; l: string; i: string; sub: string }[] = [
   { p: 'informativos', l: 'Informativos', i: 'scale', sub: 'STF e STJ comentados, uma meta por semana' },
   { p: 'historico', l: 'Histórico', i: 'history', sub: 'Todos os seus registros de estudo' },
   { p: 'estatisticas', l: 'Estatísticas', i: 'chart', sub: 'Sua evolução nos estudos' },
+  { p: 'conquistas', l: 'Conquistas', i: 'medal', sub: 'Medalhas e desafios pelo que aproxima você da aprovação, somando todos os planos' },
   { p: 'catalogo', l: 'Disciplinas e tópicos', i: 'layers', sub: 'Catálogo compartilhado entre os planos e vínculos entre editais' },
   { p: 'ajustes', l: 'Ajustes', i: 'settings', sub: 'Conta, sincronização, backup e preferências' },
 ]
@@ -61,6 +64,7 @@ function PageView({ page }: { page: Page }) {
     case 'informativos': return <BulletinsPage />
     case 'historico': return <History />
     case 'estatisticas': return <Stats />
+    case 'conquistas': return <Achievements />
     case 'ajustes': return <SettingsPage />
     default: return <Home />
   }
@@ -192,9 +196,9 @@ export default function App() {
           <small>Estudos</small>
           <b className="lume-word">Lume</b>
         </div>
-        <nav className="nav">{NAV.slice(0, 11).map(navBtn)}</nav>
+        <nav className="nav">{NAV.slice(0, 12).map(navBtn)}</nav>
         <div className="sep">Organização</div>
-        <nav className="nav">{NAV.slice(11).map(navBtn)}</nav>
+        <nav className="nav">{NAV.slice(12).map(navBtn)}</nav>
         <div className="grow" />
         <div className="sync-pill" title={sync.detail}>
           <span className="dot" style={{ background: sync.color }} /> {sync.label}
@@ -260,6 +264,7 @@ export default function App() {
 
       <Timer />
       <HoverTip />
+      {!study && (syncState.status === 'off' || syncState.status === 'signed-out' || !!syncState.lastSync) && <MedalWatcher />}
       {study && <StudyForm />}
       {toast && (
         <div style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: 100, background: 'var(--ink)', color: 'var(--bg)', padding: '10px 18px', borderRadius: 12, zIndex: 60, fontSize: '0.9rem', boxShadow: '0 8px 30px rgba(0,0,0,.25)' }}>

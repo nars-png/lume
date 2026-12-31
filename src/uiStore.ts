@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { StudyLog } from './types'
 
-export type Page = 'inicio' | 'planos' | 'cargos' | 'edital' | 'catalogo' | 'ciclo' | 'calendario' | 'revisoes' | 'erros' | 'informativos' | 'historico' | 'estatisticas' | 'ajustes'
+export type Page = 'inicio' | 'planos' | 'cargos' | 'edital' | 'catalogo' | 'ciclo' | 'calendario' | 'revisoes' | 'erros' | 'informativos' | 'historico' | 'estatisticas' | 'conquistas' | 'ajustes'
 
 export type StudyPrefill = Partial<StudyLog>
 
@@ -13,6 +13,8 @@ interface UI {
   closeStudy(): void
   statsTab: 'desempenho' | 'constancia'
   setStatsTab(t: 'desempenho' | 'constancia'): void
+  awardsTab: 'medalhas' | 'desafios'
+  setAwardsTab(t: 'medalhas' | 'desafios'): void
   toast: string | null
   notify(msg: string): void
   /** dia aberto no Histórico (vindo do calendário); null = todos */
@@ -34,6 +36,8 @@ export const useUI = create<UI>((set) => ({
   closeStudy: () => set({ study: null }),
   statsTab: 'desempenho',
   setStatsTab: (t) => set({ statsTab: t }),
+  awardsTab: 'medalhas',
+  setAwardsTab: (t) => set({ awardsTab: t }),
   historyDay: null,
   openHistoryDay(d) {
     set({ historyDay: d })

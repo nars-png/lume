@@ -272,6 +272,29 @@ export interface BulletinGoal {
   past?: (BulletinPace & { until: string })[]
 }
 
+export type ChallengeKind = 'estreia' | 'semana' | 'retomada' | 'revisoes' | 'erros' | 'virada' | 'questoes' | 'simulados'
+export type ChallengeMetric = 'dias' | 'minutos' | 'questoes' | 'aproveitamento' | 'erros' | 'simulados' | 'revisoes' | 'metas'
+export interface ChallengeTarget {
+  metric: ChallengeMetric
+  goal: number
+}
+
+/** Desafio que ela aceitou (ver src/lib/challenges.ts). O progresso não fica aqui: sai dos registros. */
+export interface Challenge extends Base {
+  /** qual sugestão deu origem, para não oferecer de novo enquanto estiver aberto */
+  key: string
+  kind: ChallengeKind
+  title: string
+  start: string // YYYY-MM-DD
+  end: string
+  /** todas precisam ser cumpridas */
+  targets: ChallengeTarget[]
+  /** conta só o que vale para este plano */
+  planId?: ID
+  /** conta só esta disciplina */
+  subjectId?: ID
+}
+
 /** Aparelho (navegador) que recebe notificações. Cada aparelho é uma entrada separada,
  * então o celular e o computador podem ter horários diferentes. */
 export interface PushDevice extends Base {
@@ -336,8 +359,9 @@ export interface Data {
   goals: Record<ID, Goal>
   bulletins: Record<ID, Bulletin>
   devices: Record<ID, PushDevice>
+  challenges: Record<ID, Challenge>
   settings: Settings
 }
 
 export type Collection = Exclude<keyof Data, 'settings'>
-export const COLLECTIONS: Collection[] = ['subjects', 'topics', 'plans', 'logs', 'reviews', 'cycles', 'events', 'goals', 'bulletins', 'devices']
+export const COLLECTIONS: Collection[] = ['subjects', 'topics', 'plans', 'logs', 'reviews', 'cycles', 'events', 'goals', 'bulletins', 'devices', 'challenges']

@@ -812,3 +812,39 @@ table.t.cg-top th:last-child { text-align: right; }
 /* Planos agrupados por status */
 .plan-group + .plan-group { margin-top: 14px; }
 .plan-group > h2 { gap: 8px; font-size: 1.25rem; }
+
+/* conquistas e desafios */
+.medal-art { display: block; flex-shrink: 0; color: color-mix(in srgb, var(--muted) 42%, var(--soft)); }
+.medal-art .frame { fill: var(--card); stroke: var(--line); stroke-width: 2; }
+.medal-art .ray { stroke: var(--line); stroke-width: 3.5; stroke-linecap: round; }
+.medal-art .plate { fill: var(--soft); stroke: var(--line); stroke-width: 1.5; }
+.medal-art .plate-t { font: 700 13px 'Jost Variable', 'Jost', sans-serif; fill: var(--muted); }
+.medal-art.on .frame { fill: #ecd9b2; stroke: #c79a4e; }
+.medal-art.on .ray.on { stroke: #dd9a3a; }
+.medal-art.on .plate { fill: #ecd9b2; stroke: #c79a4e; }
+.medal-art.on .plate-t { fill: #4a3517; }
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 14px 4px; }
+.shelf button, .near { border: 0; background: none; cursor: pointer; border-radius: 12px; padding: 6px; }
+.shelf button { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.shelf button:hover, .near:hover { background: var(--soft); }
+.near { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; }
+.near .grow { display: flex; flex-direction: column; gap: 4px; }
+.aw-h { font-family: 'Cormorant Garamond', serif; font-size: 1.5rem; font-weight: 400; margin: 6px 0 10px; }
+.aw-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.aw { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; cursor: pointer; }
+.aw:hover { border-color: var(--primary); }
+.aw > b { margin-top: 6px; }
+.aw-next { width: 100%; margin-top: auto; padding-top: 8px; display: flex; flex-direction: column; gap: 5px; align-items: center; }
+.aw-next .bar { width: 100%; }
+.aw-levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 16px 8px; }
+.aw-levels > div, .medal-new > div { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px; }
+.medal-new { display: flex; justify-content: center; gap: 20px; flex-wrap: wrap; padding: 10px 0; }
+.medal-new .medal-art { animation: acende 0.9s ease-out both; }
+@keyframes acende { from { filter: brightness(0.35) saturate(0.3); transform: scale(0.94); } 60% { filter: brightness(1.15); } to { filter: none; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .medal-new .medal-art { animation: none; } }
+.ch { border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 9px; }
+.ch-targets { display: flex; flex-direction: column; gap: 9px; }
+.ch-targets .bar { margin-top: 4px; }
+.ch-mini { padding-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+@media (max-width: 1100px) { .aw-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 820px) { .aw-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }

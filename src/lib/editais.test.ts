@@ -12,7 +12,7 @@ function base(): Data {
   ;[...ENAP_REMOVE, ...DPU_REMOVE].forEach((id) => add(id, 'x'))
   const mk = (id: string, topicIds: string[]): Plan => ({ id, updatedAt: 1, name: id, org: '', role: '', color: '', createdAt: '', subjects: [{ subjectId: 'x', topicIds, weight: 4, knowledge: 5 }], relevance: { ...TEC_RELEVANCE[id].values } })
   return {
-    subjects: {}, topics, logs: {}, reviews: {}, cycles: {}, events: {}, goals: {}, bulletins: {}, devices: {},
+    subjects: {}, topics, logs: {}, reviews: {}, cycles: {}, events: {}, goals: {}, bulletins: {}, devices: {}, challenges: {},
     plans: { [ENAP.id]: mk(ENAP.id, [...ENAP_REMOVE]), [DPU.id]: mk(DPU.id, [...DPU_REMOVE]), [AGU_UNIFICADO]: mk(AGU_UNIFICADO, [...AGU_ORIGINAL, 'meu']) },
     settings: { updatedAt: 0, reviewIntervals: [], weeklyGoalMin: 0, weeklyQuestionsGoal: 0 },
   } as Data
