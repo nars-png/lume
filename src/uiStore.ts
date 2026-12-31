@@ -11,8 +11,8 @@ interface UI {
   study: StudyPrefill | null
   openStudy(p?: StudyPrefill): void
   closeStudy(): void
-  statsTab: 'desempenho' | 'constancia'
-  setStatsTab(t: 'desempenho' | 'constancia'): void
+  statsTab: 'desempenho' | 'constancia' | 'termometro'
+  setStatsTab(t: 'desempenho' | 'constancia' | 'termometro'): void
   toast: string | null
   notify(msg: string): void
   /** dia aberto no Histórico (vindo do calendário); null = todos */

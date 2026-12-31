@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useUI } from '../uiStore'
 import Consistency from './Consistency'
+import Thermometer from './Thermometer'
+import { ENAP_ID } from '../lib/thermometer'
 import { BarChart, Bar as RBar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell, CartesianGrid, ComposedChart, Legend } from 'recharts'
 import { useColors, useScope } from '../hooks'
 import { live } from '../store'
@@ -18,6 +20,9 @@ const PERIODS = [
 ]
 
 export default function Stats() {
+  const { data } = useScope()
+  const enap = data.plans[ENAP_ID]
+  const hasEnap = !!enap && !enap.deleted && !enap.archived
   const tab = useUI((s) => s.statsTab)
   const setTab = useUI((s) => s.setStatsTab)
   return (
@@ -25,8 +30,9 @@ export default function Stats() {
       <div className="tabs" style={{ alignSelf: 'flex-start' }}>
         <button className={tab === 'desempenho' ? 'on' : ''} onClick={() => setTab('desempenho')}>Desempenho</button>
         <button className={tab === 'constancia' ? 'on' : ''} onClick={() => setTab('constancia')}>Constância</button>
+        {hasEnap && <button className={tab === 'termometro' ? 'on' : ''} onClick={() => setTab('termometro')}>Termômetro do ENAP</button>}
       </div>
-      {tab === 'constancia' ? <Consistency /> : <Performance />}
+      {tab === 'constancia' ? <Consistency /> : tab === 'termometro' && hasEnap ? <Thermometer /> : <Performance />}
     </div>
   )
 }

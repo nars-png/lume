@@ -155,6 +155,8 @@ export interface StudyLog extends Base {
   redo?: { right: number; total: number }
   /** estudo feito num simulado; 'erros' = sessão do antigo caderno de sábado (até dez/2026) */
   routine?: 'erros' | 'simulado'
+  /** concurso do simulado; o termômetro do ENAP só conta como simulado os do próprio ENAP */
+  mockPlan?: ID
   /** meta do calendário que este estudo cumpriu */
   goalId?: ID
   /** informativo lido (ou revisado, se tiver `reviewId`) neste estudo; é um id de `bulletins` */
