@@ -60,6 +60,23 @@ export interface RouteConfig {
   skip: ID[]
   /** tópicos que ela mandou antecipar ou deixar para o fim */
   pins: Record<ID, 'top' | 'low'>
+  /** minutos por dia só deste plano, com questões e revisões; sem valor = o limite do dia dos Ajustes */
+  dayMin?: number
+  /** último dia com conteúdo novo: o que não couber até lá fica de fora do cronograma */
+  until?: string
+  /** disciplinas já dominadas, que vão direto para as questões */
+  practice?: ID[]
+  practiceMin?: number
+  practiceIntervals?: number[]
+  /** exceções tópico a tópico */
+  custom?: Record<ID, TopicTreatment>
+}
+
+/** Como um tópico é estudado na rota; o que faltar segue a regra da disciplina */
+export interface TopicTreatment {
+  mode?: 'teoria' | 'questoes' | 'fora'
+  minutes?: number
+  intervals?: number[]
 }
 
 export interface PlanRoute extends RouteConfig {
