@@ -2,7 +2,7 @@
 // Arquivo puro. O conteúdo programático e a relevância não ficam aqui: vêm dos planos (Plan.subjects e Plan.relevance).
 import type { CalEvent, Data, ID, Plan } from '../types'
 import { AGU_PLANS, DPU, ENAP } from './editaisData'
-import { ownRelevance } from './relevance'
+import { ownRelevance, subjectRelevance } from './relevance'
 
 export type CargoKey = 'au' | 'pf' | 'pfn' | 'dpu'
 
@@ -214,6 +214,8 @@ export interface KeyDate {
   main?: boolean
   /** prova do plano: já aparece no calendário pela data da prova */
   examOf?: ID
+  /** só destes cargos; sem valor = de todos os do concurso */
+  cargos?: CargoKey[]
 }
 
 /** Os ids "edital-…" são os mesmos dos lembretes criados por editaisFix: assim não duplica. */
@@ -232,11 +234,11 @@ export const DATES: KeyDate[] = [
   { id: 'data-agu-taxa', contest: 'agu', date: '2027-06-07', what: 'Último dia para pagar a taxa', note: 'Também é o prazo para reenviar a foto, se ela for recusada.', main: true },
   { id: 'data-agu-relacao', contest: 'agu', date: '2027-06-22', what: 'Relação provisória de inscritos', note: 'Recursos em 23 e 24/06/2027. A relação final sai em 07/07/2027.' },
   { id: 'data-agu-locais', contest: 'agu', date: '2027-07-09', what: 'Sai o edital com a consulta aos locais de prova' },
-  { id: 'data-agu-prova-au', contest: 'agu', date: '2027-07-25', what: 'Objetiva de Advogado da União', note: 'De manhã.', main: true, examOf: cargoOf('au').planId },
-  { id: 'data-agu-prova-pf', contest: 'agu', date: '2027-07-25', what: 'Objetiva de Procurador Federal', note: 'À tarde, no mesmo dia da AU.', main: true, examOf: cargoOf('pf').planId },
-  { id: 'data-agu-recursos-1', contest: 'agu', date: '2027-07-28', end: '2027-07-29', what: 'Recursos contra o gabarito (AU e PF)', note: 'O gabarito preliminar abre em 27/07/2027, às 19h.' },
-  { id: 'data-agu-prova-pfn', contest: 'agu', date: '2027-08-01', what: 'Objetiva da Fazenda Nacional', note: 'De manhã. À tarde é a do Banco Central.', main: true, examOf: cargoOf('pfn').planId },
-  { id: 'data-agu-recursos-2', contest: 'agu', date: '2027-08-04', end: '2027-08-05', what: 'Recursos contra o gabarito (PFN)', note: 'O gabarito preliminar abre em 03/08/2027, às 19h.' },
+  { id: 'data-agu-prova-au', cargos: ['au'], contest: 'agu', date: '2027-07-25', what: 'Objetiva de Advogado da União', note: 'De manhã.', main: true, examOf: cargoOf('au').planId },
+  { id: 'data-agu-prova-pf', cargos: ['pf'], contest: 'agu', date: '2027-07-25', what: 'Objetiva de Procurador Federal', note: 'À tarde, no mesmo dia da AU.', main: true, examOf: cargoOf('pf').planId },
+  { id: 'data-agu-recursos-1', cargos: ['au', 'pf'], contest: 'agu', date: '2027-07-28', end: '2027-07-29', what: 'Recursos contra o gabarito (AU e PF)', note: 'O gabarito preliminar abre em 27/07/2027, às 19h.' },
+  { id: 'data-agu-prova-pfn', cargos: ['pfn'], contest: 'agu', date: '2027-08-01', what: 'Objetiva da Fazenda Nacional', note: 'De manhã. À tarde é a do Banco Central.', main: true, examOf: cargoOf('pfn').planId },
+  { id: 'data-agu-recursos-2', cargos: ['pfn'], contest: 'agu', date: '2027-08-04', end: '2027-08-05', what: 'Recursos contra o gabarito (PFN)', note: 'O gabarito preliminar abre em 03/08/2027, às 19h.' },
   { id: 'data-agu-resultado', contest: 'agu', date: '2027-09-10', what: 'Resultado das objetivas e convocação para escolher o cargo' },
   { id: 'data-agu-escolha', contest: 'agu', date: '2027-09-13', end: '2027-09-15', what: 'Escolha definitiva do cargo', note: 'Quem não se manifesta fica com a escolha preliminar da inscrição.', main: true },
   { id: 'data-agu-discursivas', contest: 'agu', date: '2027-09-24', what: 'Classificação definitiva e convocação para as discursivas', note: 'As datas das discursivas ainda não foram divulgadas.' },
@@ -250,6 +252,32 @@ export const DATES: KeyDate[] = [
   { id: 'data-dpu-escritas', contest: 'dpu', date: '2027-04-17', end: '2027-04-18', what: 'Provas escritas', main: true },
   { id: 'data-dpu-escritas-res', contest: 'dpu', date: '2027-05-19', what: 'Resultado provisório das escritas' },
 ]
+
+export const contestOf = (k: CargoKey): Contest => (k === 'dpu' ? 'dpu' : 'agu')
+/** datas do concurso que interessam a um cargo */
+export const datesOf = (k: CargoKey) => DATES.filter((d) => d.contest === contestOf(k) && (!d.cargos || d.cargos.includes(k)))
+
+/** o texto da linha para um cargo */
+export const valueOf = (r: CompareRow, k: CargoKey) => (k === 'dpu' ? r.dpu : typeof r.agu === 'string' ? r.agu : r.agu[k])
+
+export interface Weight { id: ID; name: string; v: number }
+/** matérias do plano, da mais cobrada para a menos cobrada */
+export function subjectWeights(data: Data, p: Plan): Weight[] {
+  return p.subjects
+    .filter((s) => data.subjects[s.subjectId] && !data.subjects[s.subjectId].deleted && s.topicIds.length > 0)
+    .map((s) => ({ id: s.subjectId, name: data.subjects[s.subjectId].name, v: subjectRelevance(data, p, s.subjectId) ?? 0 }))
+    .sort((a, b) => b.v - a.v)
+}
+
+export interface TopTopic { id: ID; title: string; subject: string; v: number; done: boolean }
+/** os tópicos mais cobrados do plano */
+export function topTopics(data: Data, p: Plan, n: number): TopTopic[] {
+  return [...topicIds(data, p)]
+    .map((id) => ({ id, title: data.topics[id].title, subject: data.subjects[data.topics[id].subjectId]?.name ?? '', v: ownRelevance(p, id) ?? 0, done: !!data.topics[id].done }))
+    .filter((t) => t.v > 0)
+    .sort((a, b) => b.v - a.v)
+    .slice(0, n)
+}
 
 const dmy = (s: string) => s.split('-').reverse().join('/')
 /** "25/07/2027" ou "13 a 15/09/2027" */

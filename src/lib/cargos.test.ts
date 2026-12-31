@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CARGOS, COMPARE, DATES, GROUPS, coverage, examInCalendar, fmtPeriod, reminderDraft, reminderFor } from './cargos'
+import { CARGOS, COMPARE, DATES, GROUPS, coverage, examInCalendar, datesOf, fmtPeriod, reminderDraft, reminderFor, subjectWeights, topTopics, valueOf } from './cargos'
 import { AGU_PLANS, AGU_UNIFICADO, DPU, ENAP } from './editaisData'
 import { editaisFix } from './editais'
 import type { Data, Plan } from '../types'
@@ -28,6 +28,22 @@ describe('comparação dos cargos', () => {
     expect(GROUPS.pfn['Direito Tributário']).toBe('I')
     expect(GROUPS.pfn['Direito Constitucional']).toBe('III')
     expect(GROUPS.dpu['Direitos Humanos']).toBe('IV')
+  })
+})
+
+describe('página de um cargo', () => {
+  it('cada cargo tem valor em todas as linhas', () => {
+    for (const c of CARGOS) for (const r of COMPARE.flatMap((g) => g.rows)) expect(valueOf(r, c.key)).toBeTruthy()
+  })
+  it('matérias e tópicos saem do mais cobrado para o menos', () => {
+    const data = { topics: topics(['a', 'b', 'c']), subjects: { s: { id: 's', name: 'S', color: '', updatedAt: 0 } } } as unknown as Data
+    const p = mk('p', ['a', 'b', 'c'], { a: 10, b: 90, c: 0 })
+    expect(subjectWeights(data, p)).toEqual([{ id: 's', name: 'S', v: 100 }])
+    expect(topTopics(data, p, 5).map((t) => t.id)).toEqual(['b', 'a'])
+  })
+  it('mostra só a prova do próprio cargo', () => {
+    expect(datesOf('pf').filter((d) => d.examOf).map((d) => d.id)).toEqual(['data-agu-prova-pf'])
+    expect(datesOf('dpu').every((d) => d.contest === 'dpu')).toBe(true)
   })
 })
 

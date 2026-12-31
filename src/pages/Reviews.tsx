@@ -12,6 +12,7 @@ import { bulletinName, bulletinUrl, isBulletinReading, parseBulletinId } from '.
 import { reviewMinutes, routineOf } from '../lib/routine'
 import type { ID, Review } from '../types'
 import { Picker } from '../components/Picker'
+import { DateField } from '../components/DateField'
 
 const DIFF: Record<NonNullable<Review['difficulty']>, { l: string; c: string }> = {
   facil: { l: 'Fácil', c: 'ok' },
@@ -33,7 +34,7 @@ function RescheduleModal({ r, onClose }: { r: Review; onClose: () => void }) {
         </>
       }
     >
-      <label className="field"><span>Nova data</span><input className="in" type="date" value={d} onChange={(e) => setD(e.target.value)} /></label>
+      <label className="field"><span>Nova data</span><DateField value={d} onChange={(v) => setD(v)} /></label>
       <div className="row wrap" style={{ gap: 6 }}>
         {[1, 2, 3, 7].map((n) => <button key={n} className="btn sm" onClick={() => setD(addDays(today(), n))}>{n === 1 ? 'Amanhã' : `Em ${n} dias`}</button>)}
       </div>
@@ -68,7 +69,7 @@ function NewReviewModal({ onClose }: { onClose: () => void }) {
         <Picker value={sid} options={subjects.map((s) => ({ value: s.id, label: s.name }))} onChange={(v) => { setSid(v); setTid(null) }} placeholder="Escolha a disciplina" searchPlaceholder="Buscar disciplina" />
       </label>
       <label className="field"><span>Tópico</span><TopicSelect data={data} scope={scope} subjectId={sid} value={tid} onChange={setTid} /></label>
-      <label className="field"><span>Data da revisão</span><input className="in" type="date" value={d} onChange={(e) => setD(e.target.value)} /></label>
+      <label className="field"><span>Data da revisão</span><DateField value={d} onChange={(v) => setD(v)} /></label>
     </Modal>
   )
 }

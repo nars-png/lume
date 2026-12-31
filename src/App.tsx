@@ -31,7 +31,7 @@ import { Picker } from './components/Picker'
 const NAV: { p: Page; l: string; i: string; sub: string }[] = [
   { p: 'inicio', l: 'Início', i: 'home', sub: 'O que vamos estudar hoje?' },
   { p: 'planos', l: 'Planos', i: 'folder', sub: 'Seus concursos. O estudo de um tópico vale para todos os planos que o têm.' },
-  { p: 'cargos', l: 'Comparar cargos', i: 'compare', sub: 'AGU, PF, PFN e DPU lado a lado, com as datas de cada concurso' },
+  { p: 'cargos', l: 'Cargos', i: 'compare', sub: 'Cada cargo em detalhe, comparativos e datas dos concursos' },
   { p: 'edital', l: 'Edital', i: 'list', sub: 'Edital verticalizado: tópicos, progresso e desempenho' },
   { p: 'ciclo', l: 'Ciclo de estudos', i: 'cycle', sub: 'Disciplinas em rodízio, sem depender do dia da semana' },
   { p: 'calendario', l: 'Calendário', i: 'calendar', sub: 'Estudos, revisões, provas e lembretes por dia' },

@@ -9,6 +9,8 @@ import { dueReminders, reminderMessage, upcomingReminders } from '../lib/reminde
 import { chime } from '../lib/chime'
 import { permission, pushSupported, showNow, thisDevice } from '../lib/push'
 import type { CalEvent } from '../types'
+import { DateField } from './DateField'
+import { TimeField } from './TimeField'
 
 const nowHM = (d = new Date()) => `${pad(d.getHours())}:${pad(d.getMinutes())}`
 
@@ -63,8 +65,8 @@ export function ReminderForm({ event, draft, date, time: initialTime, onClose }:
       </div>
       <input className="in" autoFocus placeholder={kind === 'prova' ? 'Ex.: Prova UFC' : 'Ex.: Pagar inscrição, assistir aula ao vivo'} value={title} onChange={(e) => setTitle(e.target.value)} />
       <div className="row">
-        <label className="grow"><span className="label">Data</span><input className="in" type="date" value={d} onChange={(e) => setD(e.target.value)} /></label>
-        <label className="grow"><span className="label">Hora (opcional)</span><input className="in" type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
+        <label className="grow"><span className="label">Data</span><DateField value={d} onChange={(v) => setD(v)} /></label>
+        <label className="grow"><span className="label">Hora (opcional)</span><TimeField value={time} onChange={setTime} /></label>
       </div>
       <textarea className="in" rows={2} placeholder="Observação (opcional)" value={note} onChange={(e) => setNote(e.target.value)} />
       <label className="check">
