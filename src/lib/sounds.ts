@@ -14,9 +14,11 @@ export interface SoundSettings {
   /** 0–1 */
   volume: number
   vibrar: boolean
+  /** repete o alarme até ela parar (ou por REPEAT_MAX_MS) */
+  repetir: boolean
 }
 
-export const DEFAULT_SOUNDS: SoundSettings = { fim: 'sino', pausa: 'marimba', estudo: 'campainha', volume: 0.7, vibrar: true }
+export const DEFAULT_SOUNDS: SoundSettings = { fim: 'sino', pausa: 'marimba', estudo: 'campainha', volume: 0.7, vibrar: true, repetir: false }
 
 export const SOUNDS: { id: SoundId; label: string }[] = [
   { id: 'sino', label: 'Sino' },
@@ -71,6 +73,12 @@ export function unlockAudio() {
   }
 }
 
+/** o mesmo AudioContext serve para os alarmes e para a música de foco */
+export function audioContext(): AudioContext | null {
+  unlockAudio()
+  return ctx
+}
+
 export function playSound(id: SoundId, volume = 0.7) {
   if (id === 'nenhum' || volume <= 0) return
   try {
@@ -117,4 +125,32 @@ export function vibrate(on: boolean) {
 export function alarm(event: SoundEvent, s: SoundSettings) {
   playSound(s[event], s.volume)
   vibrate(s.vibrar)
+}
+
+const REPEAT_MS = 3500
+export const REPEAT_MAX_MS = 5 * 60000
+let ring: ReturnType<typeof setInterval> | null = null
+
+/** Repete o alarme até `stopAlarm()` ou por 5 minutos. Devolve false se não há o que repetir. */
+export function repeatAlarm(event: SoundEvent, s: SoundSettings, onEnd: () => void): boolean {
+  stopAlarm()
+  const silent = s[event] === 'nenhum' || s.volume <= 0
+  if (!s.repetir || (silent && !s.vibrar)) return false
+  const t0 = Date.now()
+  ring = setInterval(() => {
+    if (Date.now() - t0 > REPEAT_MAX_MS) {
+      stopAlarm()
+      onEnd()
+      return
+    }
+    // com o áudio bloqueado (app reaberto sem toque), as repetições se acumulariam e tocariam todas juntas
+    if (ctx?.state === 'running') playSound(s[event], s.volume)
+    vibrate(s.vibrar)
+  }, REPEAT_MS)
+  return true
+}
+
+export function stopAlarm() {
+  if (ring) clearInterval(ring)
+  ring = null
 }
