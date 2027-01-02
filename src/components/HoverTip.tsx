@@ -28,19 +28,25 @@ export function HoverTip() {
       if (!text) return
       current = el
       const r = el.getBoundingClientRect()
-      const below = r.top < 70
+      // balão com muitas linhas precisa de mais espaço em cima
+      const below = r.top < Math.max(70, 30 + 19 * text.split('\n').length)
       setTip({ text, x: r.left + r.width / 2, y: below ? r.bottom + 8 : r.top - 8, below })
     }
     const hide = () => {
       current = null
       setTip(null)
     }
+    // depois do toque o navegador simula o mouse, e isso fecharia o balão recém-aberto
+    let touched = 0
     const over = (e: Event) => {
+      if (e.type === 'touchstart') touched = Date.now()
+      else if (e.type === 'mouseover' && Date.now() - touched < 1000) return
       const el = (e.target as Element | null)?.closest?.('[title], [data-tip]')
       if (el && el !== current) show(el)
       else if (!el && current) hide()
     }
     const out = (e: MouseEvent) => {
+      if (Date.now() - touched < 1000) return
       if (current && !current.contains(e.relatedTarget as Node | null)) hide()
     }
     document.addEventListener('mouseover', over)
