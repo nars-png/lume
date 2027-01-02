@@ -9,6 +9,7 @@ import { addDays, diffDays, fmtDate, fmtMin, longWeekday, startOfWeek, today, WE
 import { editalProgress, scopedLogs, streak, totals, sumBy, planSubjectOf } from '../lib/stats'
 import { cycleProgress } from './Cycle'
 import { TodayPanel, goalsInScope } from '../components/Goals'
+import { RoutineNowCard } from '../components/DayBlocks'
 import { RemindersCard } from '../components/Reminders'
 import { BulletinCard } from '../components/Bulletins'
 import { AwardsCard } from '../components/Challenges'
@@ -129,6 +130,7 @@ export default function Home() {
 
       <div className="grid g-main">
         <div className="stack">
+          <RoutineNowCard />
           <TodayPanel />
           <BulletinCard />
           {cyc && cyc.next && !holdOf(scope.plan, t) && (
