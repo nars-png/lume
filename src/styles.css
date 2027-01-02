@@ -924,8 +924,8 @@ table.thermo-t th.num { text-align: right; }
 
 /* ---------- Rotina: o dia em blocos ----------
    Cores por tipo de bloco, conferidas para daltonismo; sempre com ícone e nome ao lado. */
-:root { --k-estudo: #c2641f; --k-trabalho: #3d72b0; --k-treino: #4d8a3c; --k-descanso: #8a5fb0; --k-lazer: #b5820f; --k-leitura: #c4487a; --k-neutro: #a39b8d; }
-[data-theme='dark'] { --k-estudo: #d9772f; --k-trabalho: #5089cc; --k-treino: #5d9c4a; --k-descanso: #a077cb; --k-lazer: #b98a1c; --k-leitura: #d65f8e; --k-neutro: #6f6a60; }
+:root { --k-estudo: #c2641f; --k-trabalho: #3d72b0; --k-treino: #4d8a3c; --k-descanso: #8a5fb0; --k-lazer: #b5820f; --k-leitura: #c4487a; --k-neutro: #a39b8d; --k-fora: #23807f; }
+[data-theme='dark'] { --k-estudo: #d9772f; --k-trabalho: #5089cc; --k-treino: #5d9c4a; --k-descanso: #a077cb; --k-lazer: #b98a1c; --k-leitura: #d65f8e; --k-neutro: #6f6a60; --k-fora: #2f9391; }
 .k-chip { display: inline-grid; place-items: center; border-radius: 28%; color: #fff; flex: none; }
 .rt-now { display: flex; align-items: center; gap: 14px; }
 .rt-now-t { font-size: 1.35rem; font-weight: 500; line-height: 1.25; }
@@ -981,6 +981,11 @@ table.thermo-t th.num { text-align: right; }
 .rt-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
 .rt-kinds button { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 10px; background: none; padding: 6px 8px; cursor: pointer; font-size: 0.88rem; }
 .rt-kinds button.on { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+.rt-kinds .new { border-style: dashed; color: var(--muted); justify-content: center; }
+.rt-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.rt-swatches button { width: 38px; height: 38px; border: 0; border-radius: 10px; color: #fff; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.rt-swatches button.on { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ink); }
+.rt-swatches.icons button { background: var(--soft); color: var(--ink); }
 .rt-step { display: inline-flex; align-items: center; gap: 8px; }
 .rt-step b { min-width: 62px; text-align: center; font-weight: 500; font-variant-numeric: tabular-nums; }
 .rt-step .btn { width: 38px; height: 38px; font-size: 1.1rem; letter-spacing: 0; }

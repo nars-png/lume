@@ -6,14 +6,14 @@ import { Icon } from '../components/Icon'
 import { Bar, Modal } from '../components/ui'
 import { Picker } from '../components/Picker'
 import { DateField } from '../components/DateField'
-import { BlockForm, DayStrip, KindChip, NowBlock, useDayDone, useNow } from '../components/DayBlocks'
+import { BlockForm, DayStrip, KindChip, NowBlock, useDayDone, useKinds, useNow } from '../components/DayBlocks'
 import { goalsInScope } from '../components/Goals'
 import { effectiveReviews, reviewsInScope } from '../lib/stats'
 import { planDay } from '../lib/routine'
 import { addDays, diffDays, fmtDate, fmtMin, longWeekday, parseISO, startOfWeek, weekday, WEEKDAYS } from '../lib/date'
 import { hm } from '../lib/agenda'
 import { minutesOf } from '../lib/reminders'
-import { assignWeekday, dayOf, dayTip, endOf, freezePast, isTracked, KIND, logsOn, NORMAL, PRESETS, suggestedStart, switchTemplate, templatesOf, totalsByKind, TRACKED } from '../lib/dayRoutine'
+import { assignWeekday, dayOf, dayTip, endOf, extrasByKind, freezePast, logsOn, NORMAL, PRESETS, suggestedStart, switchTemplate, templatesOf, totalsByKind } from '../lib/dayRoutine'
 import type { DayBlock, DayTemplate, RoutineDay } from '../types'
 
 type Tab = 'dia' | 'semana' | 'modelos'
@@ -34,12 +34,14 @@ export default function DayRoutine() {
   )
 }
 
-const TotalsTip = ({ name, blocks }: { name: string; blocks: DayBlock[] }) => (
-  <button type="button" className="rt-info" data-tip={dayTip(name, blocks)} aria-label={`Totais: ${dayTip(name, blocks).replace(/\n/g, ', ')}`}><Icon name="info" size={18} /></button>
-)
+const TotalsTip = ({ name, blocks }: { name: string; blocks: DayBlock[] }) => {
+  const tip = dayTip(name, blocks, useKinds())
+  return <button type="button" className="rt-info" data-tip={tip} aria-label={`Totais: ${tip.replace(/\n/g, ', ')}`}><Icon name="info" size={18} /></button>
+}
 
 /** Modelo novo, copiado de um existente. */
 function NewTemplate({ tpls, base, onCreate, onClose }: { tpls: DayTemplate[]; base: string; onCreate: (from: DayTemplate, name: string) => void; onClose: () => void }) {
+  const kinds = useKinds()
   const [id, setId] = useState(base)
   const [name, setName] = useState('')
   const from = tpls.find((x) => x.id === id) ?? tpls[0]
@@ -49,7 +51,7 @@ function NewTemplate({ tpls, base, onCreate, onClose }: { tpls: DayTemplate[]; b
       <label className="field"><span>Nome</span><input className="in" autoFocus placeholder="Ex.: Semana de prova" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} /></label>
       <div className="field"><span>Começar a partir de</span><Picker ariaLabel="Modelo de partida" value={from.id} placeholder="Modelo" search={false} options={tpls.map((x) => ({ value: x.id, label: x.name }))} onChange={(v) => v && setId(v)} /></div>
       <DayStrip blocks={from.blocks} />
-      <div className="small muted">{dayTip('', from.blocks).trim().replace(/\n/g, ' · ')}</div>
+      <div className="small muted">{dayTip('', from.blocks, kinds).trim().replace(/\n/g, ' · ')}</div>
     </Modal>
   )
 }
@@ -84,9 +86,12 @@ function DayTab({ date, setDate, now }: { date: string; setDate: (d: string) => 
   const { blocks, templateId } = view
   const tpls = templatesOf(data)
   const { logs, done } = useDayDone(date, blocks)
-  const totals = totalsByKind(blocks, logs)
+  const kinds = useKinds()
+  const totals = totalsByKind(blocks, logs, kinds)
+  const extras = extrasByKind(blocks, kinds)
   const events = live(data.events).filter((e) => e.date === date && e.time)
-  const studyPlan = totals.find((x) => x.kind === 'estudo')
+  const studyPlan = totals.find((x) => x.kind === 'estudo')?.planned ?? 0
+  const go = useUI((s) => s.go)
 
   // o mesmo cálculo do cartão "Hoje" do Início, para dizer se os blocos comportam as metas
   const ask = useMemo(() => {
@@ -138,7 +143,7 @@ function DayTab({ date, setDate, now }: { date: string; setDate: (d: string) => 
             {blocks.map((b, i) => {
               const prevEnd = i ? endOf(blocks[i - 1]) : b.start
               const d = done.get(b.id)
-              const tracked = isTracked(b.kind)
+              const tracked = !!kinds.of(b.kind).tracked
               const pct = tracked && d ? Math.min(100, (100 * d) / b.min) : 0
               const current = isToday && b.start <= now.min && now.min < endOf(b)
               const past = date < t || (isToday && endOf(b) <= now.min)
@@ -149,9 +154,9 @@ function DayTab({ date, setDate, now }: { date: string; setDate: (d: string) => 
                     <button onClick={() => add(prevEnd, b.start - prevEnd)}>Tempo livre, {fmtMin(b.start - prevEnd)} <Icon name="plus" size={14} /></button>
                   </li>
                 ),
-                <li key={b.id} className={(tracked ? 'main' : 'quiet') + (current ? ' now' : '') + (past ? ' past' : '') + (d === 0 && b.done === 0 ? ' skip' : '')}>
+                <li key={b.id} className={(tracked || b.kind === 'fora' || data.activities[b.kind] ? 'main' : 'quiet') + (current ? ' now' : '') + (past ? ' past' : '') + (d === 0 && b.done === 0 ? ' skip' : '')}>
                   <time>{hm(b.start)}</time>
-                  <div className="rt-block" style={{ minHeight: b.kind === 'sono' ? 46 : Math.max(46, Math.min(130, b.min * 0.62)), ['--k' as string]: KIND[b.kind].color }}>
+                  <div className="rt-block" style={{ minHeight: b.kind === 'sono' ? 46 : Math.max(46, Math.min(130, b.min * 0.62)), ['--k' as string]: kinds.of(b.kind).color }}>
                     {pct > 0 && <i className="fill" style={{ width: `${pct}%` }} />}
                     {current && <i className="line" style={{ top: `${(100 * (now.min - b.start)) / b.min}%` }} />}
                     <button className="rt-open" onClick={() => setForm({ block: b })} aria-label={`Ajustar ${b.title}`}>
@@ -178,6 +183,7 @@ function DayTab({ date, setDate, now }: { date: string; setDate: (d: string) => 
           </ol>
           <div className="row wrap" style={{ marginTop: 10 }}>
             <button className="btn sm" onClick={() => add(isToday ? now.min - (now.min % 15) : 14 * 60, 60)}><Icon name="plus" size={14} /> Bloco</button>
+            <button className="btn sm" onClick={() => setForm({ isNew: true, block: { id: uid(), kind: 'fora', title: '', start: isToday ? now.min - (now.min % 15) : 8 * 60, min: 120 } })}><Icon name="car" size={15} /> Imprevisto</button>
             {view.saved && <button className="btn sm ghost" onClick={() => { const tpl = tpls.find((x) => x.id === templateId) ?? tpls[0]; save(tpl.blocks.map((b) => ({ ...b, done: blocks.find((x) => x.kind === b.kind && x.id.replace(/^(k-)+/, '') === b.id)?.done })), tpl.id) }}>Voltar aos horários do modelo</button>}
           </div>
         </div>
@@ -191,17 +197,23 @@ function DayTab({ date, setDate, now }: { date: string; setDate: (d: string) => 
                 <div key={x.kind}>
                   <KindChip kind={x.kind} size={26} />
                   <div className="grow">
-                    <div className="row between small"><span>{KIND[x.kind].l}</span><span><b>{fmtMin(x.done)}</b> <span className="muted">{x.planned ? `de ${fmtMin(x.planned)}` : 'fora do plano'}</span></span></div>
-                    <Bar pct={x.planned ? (100 * x.done) / x.planned : 100} color={KIND[x.kind].color} />
+                    <div className="row between small"><span>{kinds.of(x.kind).l}</span><span><b>{fmtMin(x.done)}</b> <span className="muted">{x.planned ? `de ${fmtMin(x.planned)}` : 'fora do plano'}</span></span></div>
+                    <Bar pct={x.planned ? (100 * x.done) / x.planned : 100} color={kinds.of(x.kind).color} />
                   </div>
                 </div>
               ))}
+              {extras.map((x) => (
+                <div key={x.kind}>
+                  <KindChip kind={x.kind} size={26} />
+                  <div className="row between small grow"><span>{kinds.of(x.kind).l}</span><b>{fmtMin(x.min)}</b></div>
+                </div>
+              ))}
             </div>
-            {isToday && ask > 0 && studyPlan && (
+            {isToday && ask > 0 && (
               <div className="shared-note mt">
-                <span>{ask <= studyPlan.planned
+                <span>{ask <= studyPlan
                   ? <>As metas e revisões de hoje pedem <b>{fmtMin(ask)}</b> e cabem nos blocos de estudo.</>
-                  : <>As metas e revisões de hoje pedem <b>{fmtMin(ask)}</b>, <b>{fmtMin(ask - studyPlan.planned)}</b> a mais que os blocos de estudo.</>}</span>
+                  : <>As metas e revisões de hoje pedem <b>{fmtMin(ask)}</b>, <b>{fmtMin(ask - studyPlan)}</b> a mais que os blocos de estudo. <button className="btn sm" style={{ marginTop: 8 }} onClick={() => go('calendario')}>Remarcar no calendário</button></>}</span>
               </div>
             )}
           </div>
@@ -217,15 +229,19 @@ function DayTab({ date, setDate, now }: { date: string; setDate: (d: string) => 
 
 function WeekTab({ t, openDay }: { t: string; openDay: (d: string) => void }) {
   const data = useData()
+  const kinds = useKinds()
   const [wk, setWk] = useState(startOfWeek(t))
   const start = data.settings.dayStart
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => {
     const d = addDays(wk, i)
     const v = dayOf(data, d)
     const off = v.before || !start
-    return { d, name: templatesOf(data).find((x) => x.id === v.templateId)?.name ?? '', totals: off && !v.saved ? [] : totalsByKind(v.blocks, logsOn(data, d)) }
-  }), [data, wk, start])
-  const rows = TRACKED.map((kind) => {
+    return { d, name: templatesOf(data).find((x) => x.id === v.templateId)?.name ?? '', totals: off && !v.saved ? [] : totalsByKind(v.blocks, logsOn(data, d), kinds), extras: off && !v.saved ? [] : extrasByKind(v.blocks, kinds), out: v.blocks.filter((b) => b.kind === 'fora') }
+  }), [data, wk, start, kinds])
+  const used = [...new Set(days.flatMap((x) => x.totals.map((y) => y.kind)))]
+  const order = (k: string) => { const i = kinds.list.findIndex((x) => x.v === k); return i < 0 ? 999 : i }
+  const extraRows = [...new Set(days.flatMap((x) => x.extras.map((y) => y.kind)))].map((kind) => ({ kind, cells: days.map((x) => ({ d: x.d, min: x.extras.find((y) => y.kind === kind)?.min ?? 0, names: kind === 'fora' ? x.out.map((b) => b.title).join(', ') : kinds.of(kind).l })) }))
+  const rows = used.sort((a, b) => order(a) - order(b)).map((kind) => {
     const cells = days.map(({ d, totals }) => ({ d, x: totals.find((y) => y.kind === kind) }))
     const sum = (f: 'planned' | 'done') => cells.reduce((a, c) => a + (c.x?.[f] ?? 0), 0)
     return { kind, cells, planned: sum('planned'), done: sum('done') }
@@ -237,24 +253,31 @@ function WeekTab({ t, openDay }: { t: string; openDay: (d: string) => void }) {
         <div className="rt-date"><b>{wk === startOfWeek(t) ? 'Esta semana' : 'Semana'}</b><span className="small muted">{fmtDate(wk)} a {fmtDate(addDays(wk, 6), true)}</span></div>
         <button className="btn icon" onClick={() => setWk(addDays(wk, 7))} aria-label="Próxima semana"><Icon name="right" /></button>
       </div>
-      {rows.length ? (
+      {rows.length + extraRows.length ? (
         <div className="rt-week">
           <span />
           {days.map(({ d, name }) => <button key={d} className={'rt-wd' + (d === t ? ' today' : '')} title={name} onClick={() => openDay(d)}><span className="xs muted">{weekday(d)}</span><b>{parseISO(d).getDate()}</b></button>)}
           <span className="xs muted rt-sum">Feito na semana</span>
           {rows.map((r) => [
-            <div key={r.kind} className="rt-wk-l"><KindChip kind={r.kind} size={26} /><span>{KIND[r.kind].l}</span></div>,
+            <div key={r.kind} className="rt-wk-l"><KindChip kind={r.kind} size={26} /><span>{kinds.of(r.kind).l}</span></div>,
             ...r.cells.map(({ d, x }) => {
               const pct = !x ? 0 : x.planned ? Math.min(100, (100 * x.done) / x.planned) : 100
               return (
-                <button key={r.kind + d} className={'rt-cell' + (!x ? ' none' : d > t ? ' fut' : '')} onClick={() => openDay(d)} aria-label={`${KIND[r.kind].l}, ${fmtDate(d)}: ${x ? `${fmtMin(x.done)} de ${fmtMin(x.planned)}` : 'sem bloco'}`}
-                  title={`${longWeekday(d)}, ${fmtDate(d)}\n${KIND[r.kind].l}: ${x ? `${fmtMin(x.done)} de ${fmtMin(x.planned)}` : 'sem bloco'}`}>
-                  {x && <i style={{ height: `${pct}%`, background: KIND[r.kind].color }} />}
+                <button key={r.kind + d} className={'rt-cell' + (!x ? ' none' : d > t ? ' fut' : '')} onClick={() => openDay(d)} aria-label={`${kinds.of(r.kind).l}, ${fmtDate(d)}: ${x ? `${fmtMin(x.done)} de ${fmtMin(x.planned)}` : 'sem bloco'}`}
+                  title={`${longWeekday(d)}, ${fmtDate(d)}\n${kinds.of(r.kind).l}: ${x ? `${fmtMin(x.done)} de ${fmtMin(x.planned)}` : 'sem bloco'}`}>
+                  {x && <i style={{ height: `${pct}%`, background: kinds.of(r.kind).color }} />}
                   {pct >= 100 && <Icon name="check" size={16} />}
                 </button>
               )
             }),
             <div key={r.kind + 's'} className="rt-sum small"><b>{fmtMin(r.done)}</b> <span className="muted">de {fmtMin(r.planned)}</span></div>,
+          ])}
+          {extraRows.map((r) => [
+            <div key={r.kind} className="rt-wk-l"><KindChip kind={r.kind} size={26} /><span>{kinds.of(r.kind).l}</span></div>,
+            ...r.cells.map(({ d, min, names }) => min ? (
+              <button key={r.kind + d} className="rt-cell" onClick={() => openDay(d)} title={`${longWeekday(d)}, ${fmtDate(d)}\n${names}: ${fmtMin(min)}`} style={{ background: kinds.of(r.kind).color }}><span className="xs">{fmtMin(min)}</span></button>
+            ) : <span key={r.kind + d} />),
+            <div key={r.kind + 's'} className="rt-sum small"><b>{fmtMin(r.cells.reduce((a, c) => a + c.min, 0))}</b></div>,
           ])}
         </div>
       ) : (
@@ -268,6 +291,7 @@ function WeekTab({ t, openDay }: { t: string; openDay: (d: string) => void }) {
 function TemplatesTab({ t }: { t: string }) {
   const data = useData()
   const st = useStore()
+  const kinds = useKinds()
   const tpls = templatesOf(data)
   const [open, setOpen] = useState<string | null>(null)
   const [form, setForm] = useState<{ tpl: DayTemplate; block: DayBlock; isNew?: boolean } | null>(null)
@@ -310,7 +334,7 @@ function TemplatesTab({ t }: { t: string }) {
                 <button className="btn sm" onClick={() => setOpen(open === x.id ? null : x.id)}>{open === x.id ? 'Pronto' : 'Editar'}</button>
               </div>
               <div style={{ margin: '12px 0 10px' }}><DayStrip blocks={x.blocks} /></div>
-              <div className="rt-sums small">{totalsByKind(x.blocks, []).map((k) => <span key={k.kind}><i style={{ background: KIND[k.kind].color }} />{KIND[k.kind].l} <b>{fmtMin(k.planned)}</b></span>)}</div>
+              <div className="rt-sums small">{totalsByKind(x.blocks, [], kinds).map((k) => <span key={k.kind}><i style={{ background: kinds.of(k.kind).color }} />{kinds.of(k.kind).l} <b>{fmtMin(k.planned)}</b></span>)}</div>
               <div className="rt-dows" role="group" aria-label={`Dias da semana de ${x.name}`}>
                 {[1, 2, 3, 4, 5, 6, 0].map((d) => <button key={d} className={x.weekdays.includes(d) ? 'on' : ''} aria-pressed={x.weekdays.includes(d)} title={x.weekdays.includes(d) ? 'Para trocar, toque neste dia em outro modelo' : undefined} onClick={() => !x.weekdays.includes(d) && change(assignWeekday(tpls, x.id, d))}>{WEEKDAYS[d]}</button>)}
               </div>
