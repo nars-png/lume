@@ -302,6 +302,36 @@ export interface Challenge extends Base {
   subjectId?: ID
 }
 
+/** tipos de bloco da página Rotina; refeição, pessoal e sono compõem o dia, mas não são cobrados */
+export type BlockKind = 'estudo' | 'trabalho' | 'treino' | 'descanso' | 'lazer' | 'leitura' | 'refeicao' | 'pessoal' | 'sono'
+
+/** Um pedaço do dia na página Rotina (ver src/lib/dayRoutine.ts) */
+export interface DayBlock {
+  id: ID
+  kind: BlockKind
+  title: string
+  /** minutos desde 00:00 */
+  start: number
+  min: number
+  /** minutos feitos; 0 = não rolou; sem valor = ainda não marcado. Nos blocos de estudo vem dos registros. */
+  done?: number
+}
+
+/** Modelo de dia, aplicado aos dias da semana marcados */
+export interface DayTemplate extends Base {
+  name: string
+  hint?: string
+  /** 0 = domingo; cada dia da semana pertence a um modelo só */
+  weekdays: number[]
+  blocks: DayBlock[]
+}
+
+/** Dia ajustado ou marcado na Rotina. O id é a data; dia sem registro segue o modelo. */
+export interface RoutineDay extends Base {
+  templateId: ID
+  blocks: DayBlock[]
+}
+
 /** Aparelho (navegador) que recebe notificações. Cada aparelho é uma entrada separada,
  * então o celular e o computador podem ter horários diferentes. */
 export interface PushDevice extends Base {
@@ -353,6 +383,8 @@ export interface Settings {
   fixes?: string[]
   /** desempenho mínimo desejado nas questões (%), usado no filtro do edital (padrão 70) */
   minScore?: number
+  /** primeiro dia da página Rotina; antes dele os dias são de descanso */
+  dayStart?: string
   /** dia do último backup salvo, em qualquer aparelho (YYYY-MM-DD) */
   lastBackup?: string
 }
@@ -369,8 +401,10 @@ export interface Data {
   bulletins: Record<ID, Bulletin>
   devices: Record<ID, PushDevice>
   challenges: Record<ID, Challenge>
+  dayTemplates: Record<ID, DayTemplate>
+  routineDays: Record<ID, RoutineDay>
   settings: Settings
 }
 
 export type Collection = Exclude<keyof Data, 'settings'>
-export const COLLECTIONS: Collection[] = ['subjects', 'topics', 'plans', 'logs', 'reviews', 'cycles', 'events', 'goals', 'bulletins', 'devices', 'challenges']
+export const COLLECTIONS: Collection[] = ['subjects', 'topics', 'plans', 'logs', 'reviews', 'cycles', 'events', 'goals', 'bulletins', 'devices', 'challenges', 'dayTemplates', 'routineDays']
