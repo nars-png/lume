@@ -55,7 +55,6 @@ const P: Record<string, string> = {
   medal: 'M12 21a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM8.5 10 5 3h5l2 4 2-4h5l-3.5 7M12 13v4',
   target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01',
   volume: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11',
-  music: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
   musicOff: 'M9 18v-7M9 5l11-2v11M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM3 3l18 18',
   expand: 'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7',
   shrink: 'M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7',
