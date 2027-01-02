@@ -11,6 +11,7 @@ import { canUndoRoute, goalsMetBy, intervalsFor, replaceableGoals, routeGoals, r
 import { isBulletinReading, parseBulletinId } from './lib/bulletins'
 import { normPalette, type PaletteId } from './themes'
 import { DEFAULT_SOUNDS, type SoundSettings } from './lib/sounds'
+import { DEFAULT_MUSIC, type MusicSettings } from './lib/focusMusic'
 
 export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36))
 const now = () => Date.now()
@@ -40,6 +41,7 @@ export function emptyData(): Data {
 }
 
 export type TimerMode = 'cronometro' | 'timer' | 'pomodoro'
+export type TimerModel = 'classico' | 'anel'
 export type PomoPhase = 'estudo' | 'curta' | 'longa'
 
 export interface PomoSettings {
@@ -48,8 +50,10 @@ export interface PomoSettings {
   longMin: number
   /** sessões de estudo antes da pausa longa */
   rounds: number
-  /** começa a próxima fase sozinho */
+  /** ao fim de uma pausa, a sessão de estudo começa sozinha */
   autoStart: boolean
+  /** ao fim de uma sessão, a pausa começa sozinha */
+  autoBreak: boolean
 }
 
 export interface TimerState {
@@ -72,6 +76,13 @@ export interface TimerState {
   pomo: PomoSettings
   /** sons de alarme (por aparelho) */
   sounds: SoundSettings
+  /** o botão do cronômetro abre a tela cheia (true) ou a janela pequena: vale a última usada */
+  full: boolean
+  /** aparência da tela cheia: barra ou anel de progresso */
+  model: TimerModel
+  /** atalhos de duração do modo timer, em minutos */
+  presets: number[]
+  music: MusicSettings
 }
 
 export const DEFAULT_TIMER: TimerState = {
@@ -86,8 +97,12 @@ export const DEFAULT_TIMER: TimerState = {
   phase: 'estudo',
   session: 1,
   studiedMs: 0,
-  pomo: { focusMin: 25, shortMin: 5, longMin: 15, rounds: 4, autoStart: false },
+  pomo: { focusMin: 25, shortMin: 5, longMin: 15, rounds: 4, autoStart: false, autoBreak: false },
   sounds: DEFAULT_SOUNDS,
+  full: false,
+  model: 'classico',
+  presets: [15, 25, 45, 60],
+  music: DEFAULT_MUSIC,
 }
 
 export interface UIState {
@@ -445,11 +460,16 @@ export const useStore = create<Store>()(
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<Store>
         const t = (p.timer ?? {}) as Partial<TimerState>
-        return { ...current, ...p, palette: p.themeV === 2 ? normPalette(p.palette ?? current.palette) : migratePalette(p.palette), themeV: 2, timer: { ...DEFAULT_TIMER, ...t, pomo: { ...DEFAULT_TIMER.pomo, ...t.pomo }, sounds: { ...DEFAULT_SOUNDS, ...t.sounds } } }
+        return { ...current, ...p, palette: p.themeV === 2 ? normPalette(p.palette ?? current.palette) : migratePalette(p.palette), themeV: 2, timer: { ...DEFAULT_TIMER, ...t, pomo: mergePomo(t.pomo), sounds: { ...DEFAULT_SOUNDS, ...t.sounds }, music: { ...DEFAULT_MUSIC, ...t.music } } }
       },
     }
   )
 )
+
+/** antes havia uma opção só para começar sessões e pausas sozinho: quem a usava fica com as duas ligadas */
+export function mergePomo(p: Partial<PomoSettings> | undefined): PomoSettings {
+  return { ...DEFAULT_TIMER.pomo, ...p, autoBreak: p?.autoBreak ?? p?.autoStart ?? false }
+}
 
 // O Clareira virou o tema padrão: quem estava no Clássico (o antigo padrão) ou no Sage green passa para ele uma vez.
 function migratePalette(p: string | undefined): PaletteId {

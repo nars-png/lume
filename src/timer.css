@@ -1,0 +1,132 @@
+/* Cronômetro em tela cheia: a cor da barra lateral do tema, escurecida, com a luz da chama no centro.
+   As variáveis são trocadas aqui dentro para os campos do app funcionarem sobre o fundo escuro. */
+.tf {
+  --base: var(--side);
+  --glow: #e0893d;
+  --ink: #f4efe6; --muted: rgba(244, 239, 230, 0.7); --line: rgba(244, 239, 230, 0.18);
+  --card: rgba(244, 239, 230, 0.07); --soft: rgba(244, 239, 230, 0.12);
+  position: fixed; inset: 0; z-index: 48; display: flex; flex-direction: column; overflow-y: auto; color: var(--ink);
+  background: linear-gradient(color-mix(in srgb, var(--base), #0d0c0a 18%), color-mix(in srgb, var(--base), #0d0c0a 52%));
+}
+.tf::before {
+  content: ''; position: fixed; inset: 0; pointer-events: none; opacity: 0.55; transition: opacity 1.2s;
+  background: radial-gradient(ellipse 46% 52% at 50% 50%, color-mix(in srgb, color-mix(in srgb, var(--base), #fff 30%) 42%, transparent), transparent);
+}
+.tf.run::before { opacity: 1; animation: tf-breathe 7s ease-in-out infinite; }
+.tf.break { --glow: #9db6a8; }
+@keyframes tf-breathe { 50% { opacity: 0.72; } }
+.tf > * { position: relative; }
+
+.tf-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 20px 28px; }
+.tf-side { display: flex; gap: 10px; }
+.tf-side.end { justify-content: flex-end; }
+.tf-ic { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; border: 1px solid var(--line); background: var(--card); cursor: pointer; }
+.tf-ic:hover { background: var(--soft); }
+.tf-ic.on { color: var(--glow); border-color: var(--glow); }
+.tf-tabs { display: flex; gap: 2px; padding: 4px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+.tf-tabs button { border: 0; background: none; padding: 8px 18px; border-radius: 10px; cursor: pointer; color: var(--muted); font-weight: 500; }
+.tf-tabs button.on { background: var(--soft); color: var(--ink); }
+.tf-tabs button:disabled:not(.on) { opacity: 0.5; cursor: not-allowed; }
+.tf-tabs.sm button { padding: 6px 14px; font-size: 0.9rem; }
+.tf button:focus-visible, .tf input:focus-visible { outline: 2px solid var(--glow); outline-offset: 3px; }
+
+.tf-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: clamp(10px, 2.2vh, 24px); padding: 8px 20px 32px; }
+.tf-brand { text-align: center; }
+.tf-brand .lume-word { font-size: 2.9rem; color: var(--ink); }
+.tf-brand p { margin: 6px auto 0; max-width: 560px; color: var(--muted); }
+.tf-subject { display: flex; gap: 10px; justify-content: center; width: min(620px, 100%); }
+.tf-subject:empty { display: none; }
+.tf-subject .pk-btn { flex: 1 1 0; min-width: 0; max-width: 304px; background: var(--card); border-color: var(--line); color: var(--ink); }
+
+.tf-status { display: flex; align-items: center; gap: 9px; text-transform: uppercase; letter-spacing: 0.16em; font-size: 0.8rem; font-weight: 500; color: color-mix(in srgb, var(--glow), #fff 30%); }
+.tf-status i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.tf-sub { color: var(--muted); font-size: 0.95rem; text-align: center; }
+.tf-clock {
+  font-family: var(--sans); font-size: clamp(4rem, 15vw, min(10.5rem, 21vh)); line-height: 1; font-weight: 500; color: var(--ink);
+  font-variant-numeric: tabular-nums; text-align: center; letter-spacing: 0;
+}
+.tf-clock.edit { width: 4.5em; max-width: 100%; background: none; border: 0; border-bottom: 2px dashed var(--line); padding: 0 0 0.06em; border-radius: 0; cursor: text; }
+.tf-clock.edit:focus { outline: none; border-color: var(--glow); }
+
+.tf-bar { position: relative; width: min(680px, 88%); height: 7px; margin-top: 26px; border-radius: 99px; background: var(--soft); }
+.tf-bar .fill { height: 100%; border-radius: 99px; background: var(--glow); transition: width 0.5s linear; }
+.tf-bar svg { overflow: visible; position: absolute; bottom: 2px; width: 28px; height: 35px; transform: translateX(-50%); transition: left 0.5s linear; }
+.tf .flame { fill: var(--glow); filter: drop-shadow(0 0 4px color-mix(in srgb, var(--glow) 70%, transparent)); transform-box: fill-box; transform-origin: 50% 100%; }
+.tf.run .flame { animation: tf-flicker 1.9s ease-in-out infinite; }
+@keyframes tf-flicker { 0%, 100% { transform: scale(1); } 30% { transform: scale(0.94, 1.1); } 60% { transform: scale(1.05, 0.94); } }
+
+.tf-ring { --d: clamp(250px, 44vh, 430px); position: relative; width: var(--d); height: var(--d); flex: none; }
+.tf-ring svg { width: 100%; height: 100%; overflow: visible; }
+.tf-ring circle { fill: none; stroke-width: 4; }
+.tf-ring .track { stroke: var(--soft); }
+.tf-ring .fill { stroke: var(--glow); stroke-linecap: round; transition: stroke-dasharray 0.5s linear; }
+.tf-ring .tick { stroke: var(--line); stroke-width: 1; }
+.tf-ring-in { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--d) * 0.03); padding: 0 11%; }
+.tf-ring-in .tf-clock { font-size: calc(var(--d) * 0.24); }
+.tf-ring-in .tf-clock small { font-size: 0.42em; font-weight: 400; color: var(--muted); }
+.tf-ring-in .tf-clock.edit { font-size: calc(var(--d) * 0.17); }
+.tf-ring-in .tf-status { font-size: clamp(0.62rem, calc(var(--d) * 0.032), 0.8rem); letter-spacing: 0.12em; white-space: nowrap; }
+.tf-ring-in .tf-sub { font-size: 0.86rem; max-width: 76%; }
+
+.tf-presets { display: grid; gap: 12px; justify-items: center; color: var(--muted); text-align: center; }
+.tf-presets > span svg { vertical-align: -2px; }
+.tf-presets > div { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.tf-chip { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 99px; padding: 8px 16px; font-weight: 500; cursor: pointer; }
+.tf-chip:hover { background: var(--soft); }
+.tf-chip.on { border-color: var(--glow); color: var(--glow); }
+.tf-stop { background: var(--glow); border-color: var(--glow); color: #1d1a12; }
+.tf-stop:hover { background: var(--glow); filter: brightness(1.08); }
+
+.tf-ctl { display: flex; align-items: flex-end; gap: 24px; }
+.tf-ctl label { display: grid; justify-items: center; gap: 8px; font-size: 0.76rem; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); width: 84px; }
+.tf-ctl button { width: 64px; height: 64px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--ink); display: grid; place-items: center; cursor: pointer; }
+.tf-ctl button:hover:not(:disabled) { background: var(--soft); }
+.tf-ctl .main { width: 104px; }
+.tf-ctl .main button { width: 100px; height: 100px; background: var(--glow); border: 0; color: #1d1a12; }
+.tf-ctl .main button:hover:not(:disabled) { background: var(--glow); filter: brightness(1.08); }
+.tf-ctl .main svg { fill: currentColor; }
+.tf-ctl button:disabled { opacity: 0.4; cursor: default; }
+.tf-pomo { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; }
+
+@media (max-height: 760px) {
+  .tf-top { padding-block: 12px; }
+  .tf-brand p { display: none; }
+  .tf-brand .lume-word { font-size: 2.2rem; }
+  .tf-ctl .main button { width: 80px; height: 80px; }
+  .tf-ctl button { width: 54px; height: 54px; }
+}
+@media (max-width: 820px) {
+  .tf-top { grid-template-columns: 1fr 1fr; padding: 14px 16px; }
+  .tf-tabs:not(.sm) { grid-row: 2; grid-column: 1 / -1; justify-self: center; }
+  .tf-brand p { display: none; }
+  .tf-tabs.sm button { padding: 6px 11px; }
+  .tf-ring { --d: min(74vw, 36vh); }
+  .tf-ctl .main button { width: 84px; height: 84px; }
+  .tf-body { gap: 14px; }
+  .tf-body { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) { .tf.run::before, .tf.run .flame { animation: none; } }
+
+/* janela pequena: o botão de tela cheia cabe ao lado dos modos */
+.timer-panel .timer-win { gap: 0; margin-right: -8px; }
+.timer-panel .timer-modes button { padding: 7px 8px; letter-spacing: 0.05em; }
+
+/* ajustes do cronômetro */
+.ts-sec { display: grid; gap: 12px; border-top: 1px solid var(--line); padding-top: 16px; }
+.ts-models { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ts-models button { display: grid; justify-items: center; gap: 4px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: none; cursor: pointer; text-align: center; }
+.ts-models button.on { border-color: var(--primary); background: var(--primary-soft); }
+.ts-models b { font-weight: 500; margin-top: 4px; }
+.ts-models small, .ts-check small { color: var(--muted); font-size: 0.82rem; }
+.ts-thumb { width: 100%; border-radius: 10px; background: color-mix(in srgb, var(--side), #0d0c0a 50%); padding: 10px 0; }
+.ts-thumb svg { display: block; height: 52px; margin: 0 auto; }
+.ts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+.ts-grid.four { grid-template-columns: repeat(4, 1fr); }
+.ts-f { display: grid; gap: 5px; min-width: 0; align-content: start; }
+.ts-f > span:first-child { font-size: 0.88rem; }
+.ts-f .row { min-width: 0; }
+.ts-sec input[type='range'] { width: 100%; accent-color: var(--primary); min-height: 38px; }
+.ts-sec input.in { width: 100%; }
+.ts-check { align-items: flex-start; }
+.ts-check input { margin-top: 3px; flex: none; }
+.ts-check small { display: block; }
