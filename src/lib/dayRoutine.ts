@@ -3,7 +3,7 @@
 // Cada dia segue o modelo do seu dia da semana. Ao ajustar ou marcar um bloco, o dia ganha um registro próprio
 // (RoutineDay) e deixa de acompanhar o modelo. O tempo de estudo não é marcado aqui: vem dos registros de estudo.
 import type { BlockKind, Data, DayBlock, DayTemplate, ID, RoutineDay, StudyLog } from '../types'
-import { addDays, parseISO } from './date'
+import { addDays, fmtMin, parseISO } from './date'
 import { logEnd } from './agenda'
 
 export const KINDS: { v: BlockKind; l: string; icon: string; color: string }[] = [
@@ -247,6 +247,13 @@ export function totalsByKind(blocks: DayBlock[], logs: StudyLog[]): KindTotal[] 
       done: kind === 'estudo' ? logs.reduce((a, l) => a + l.minutes, 0) : of.reduce((a, b) => a + (b.done ?? 0), 0),
     }
   }).filter((x) => x.planned > 0 || x.done > 0)
+}
+
+/** balão do modelo: o total previsto de cada coisa no dia, dos principais ao sono */
+export function dayTip(name: string, blocks: DayBlock[]): string {
+  const label: Record<BlockKind, string> = { estudo: 'estudo', trabalho: 'trabalho', treino: 'treino', descanso: 'descanso', lazer: 'lazer', leitura: 'leitura', refeicao: 'refeições', pessoal: 'casa e pessoal', sono: 'sono' }
+  const lines = KINDS.map((k) => ({ k: k.v, min: blocks.filter((b) => b.kind === k.v).reduce((a, b) => a + b.min, 0) })).filter((x) => x.min > 0)
+  return [name, ...lines.map((x) => `${fmtMin(x.min)} de ${label[x.k]}`)].join('\n')
 }
 
 export const logsOn = (data: Pick<Data, 'logs'>, date: string) => Object.values(data.logs ?? {}).filter((l) => !l.deleted && l.date === date)

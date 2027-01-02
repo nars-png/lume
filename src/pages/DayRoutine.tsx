@@ -3,7 +3,7 @@ import { useData, useScope } from '../hooks'
 import { useStore, live, uid } from '../store'
 import { useUI } from '../uiStore'
 import { Icon } from '../components/Icon'
-import { Bar } from '../components/ui'
+import { Bar, Modal } from '../components/ui'
 import { Picker } from '../components/Picker'
 import { DateField } from '../components/DateField'
 import { BlockForm, DayStrip, KindChip, NowBlock, useDayDone, useNow } from '../components/DayBlocks'
@@ -13,7 +13,7 @@ import { planDay } from '../lib/routine'
 import { addDays, diffDays, fmtDate, fmtMin, longWeekday, parseISO, startOfWeek, weekday, WEEKDAYS } from '../lib/date'
 import { hm } from '../lib/agenda'
 import { minutesOf } from '../lib/reminders'
-import { assignWeekday, dayOf, endOf, freezePast, isTracked, KIND, logsOn, NORMAL, PRESETS, suggestedStart, switchTemplate, templatesOf, totalsByKind, TRACKED } from '../lib/dayRoutine'
+import { assignWeekday, dayOf, dayTip, endOf, freezePast, isTracked, KIND, logsOn, NORMAL, PRESETS, suggestedStart, switchTemplate, templatesOf, totalsByKind, TRACKED } from '../lib/dayRoutine'
 import type { DayBlock, DayTemplate, RoutineDay } from '../types'
 
 type Tab = 'dia' | 'semana' | 'modelos'
@@ -31,6 +31,26 @@ export default function DayRoutine() {
       {tab === 'semana' && <WeekTab t={now.date} openDay={(d) => { setDate(d); setTab('dia') }} />}
       {tab === 'modelos' && <TemplatesTab t={now.date} />}
     </div>
+  )
+}
+
+const TotalsTip = ({ name, blocks }: { name: string; blocks: DayBlock[] }) => (
+  <button type="button" className="rt-info" data-tip={dayTip(name, blocks)} aria-label={`Totais: ${dayTip(name, blocks).replace(/\n/g, ', ')}`}><Icon name="info" size={18} /></button>
+)
+
+/** Modelo novo, copiado de um existente. */
+function NewTemplate({ tpls, base, onCreate, onClose }: { tpls: DayTemplate[]; base: string; onCreate: (from: DayTemplate, name: string) => void; onClose: () => void }) {
+  const [id, setId] = useState(base)
+  const [name, setName] = useState('')
+  const from = tpls.find((x) => x.id === id) ?? tpls[0]
+  const create = () => name.trim() && onCreate(from, name.trim())
+  return (
+    <Modal title="Novo modelo" onClose={onClose} footer={<><button className="btn ghost" onClick={onClose}>Cancelar</button><button className="btn primary" disabled={!name.trim()} onClick={create}>Criar e editar</button></>}>
+      <label className="field"><span>Nome</span><input className="in" autoFocus placeholder="Ex.: Semana de prova" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} /></label>
+      <div className="field"><span>Começar a partir de</span><Picker ariaLabel="Modelo de partida" value={from.id} placeholder="Modelo" search={false} options={tpls.map((x) => ({ value: x.id, label: x.name }))} onChange={(v) => v && setId(v)} /></div>
+      <DayStrip blocks={from.blocks} />
+      <div className="small muted">{dayTip('', from.blocks).trim().replace(/\n/g, ' · ')}</div>
+    </Modal>
   )
 }
 
@@ -106,6 +126,7 @@ function DayTab({ date, setDate, now }: { date: string; setDate: (d: string) => 
             <button className="btn icon" onClick={() => setDate(addDays(date, 1))} aria-label="Próximo dia"><Icon name="right" /></button>
             {!isToday && <button className="btn sm ghost" onClick={() => setDate(t)}>Hoje</button>}
             <div className="rt-model">
+              <TotalsTip name={tpls.find((x) => x.id === templateId)?.name ?? 'Dia'} blocks={blocks} />
               <Picker ariaLabel="Modelo do dia" value={templateId} placeholder="Modelo do dia" search={false} options={tpls.map((x) => ({ value: x.id, label: x.name }))}
                 onChange={(v) => { const tpl = tpls.find((x) => x.id === v); if (tpl && v !== templateId) save(switchTemplate(blocks, tpl), tpl.id) }} />
             </div>
@@ -256,10 +277,13 @@ function TemplatesTab({ t }: { t: string }) {
     freezePast(data, t).forEach((d) => st.set('routineDays', { ...d, updatedAt: 0 }))
     list.forEach((x) => st.set('dayTemplates', x))
   }
-  const copy = (x: DayTemplate) => {
+  const [newFrom, setNewFrom] = useState<string | null>(null)
+  const create = (from: DayTemplate, name: string) => {
     const id = uid()
-    change([{ ...x, id, name: `${x.name} (cópia)`, weekdays: [] }])
+    change([{ id, updatedAt: 0, name, weekdays: [], blocks: from.blocks }])
+    setNewFrom(null)
     setOpen(id)
+    requestAnimationFrame(() => document.getElementById('tpl-' + id)?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
   }
   const removeTpl = (x: DayTemplate) => {
     const normal = tpls.find((y) => y.id === NORMAL)!
@@ -270,16 +294,17 @@ function TemplatesTab({ t }: { t: string }) {
     <>
       <div className="card row wrap between">
         <span className="small">Os modelos valem para os dias que você ainda não ajustou. Dias passados não mudam.</span>
+        <button className="btn primary sm" onClick={() => setNewFrom(NORMAL)}><Icon name="plus" size={14} /> Novo modelo</button>
         <label className="row small">Rotina a partir de <span style={{ width: 160 }}><DateField value={data.settings.dayStart ?? ''} onChange={(d) => d && st.updateSettings({ dayStart: d })} ariaLabel="Começo da rotina" /></span></label>
       </div>
       <div className="rt-tpls">
         {tpls.map((x) => {
           const preset = PRESETS.find((p) => p.id === x.id)
           return (
-            <div key={x.id} className={'card' + (open === x.id ? ' open' : '')}>
+            <div key={x.id} id={'tpl-' + x.id} className={'card' + (open === x.id ? ' open' : '')}>
               <div className="row between" style={{ alignItems: 'flex-start' }}>
                 <div className="grow">
-                  {open === x.id ? <input key={x.id} className="in" defaultValue={x.name} aria-label="Nome do modelo" onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== x.name && change([{ ...x, name: e.target.value.trim() }])} /> : <h3>{x.name}</h3>}
+                  {open === x.id ? <input key={x.id} className="in" defaultValue={x.name} aria-label="Nome do modelo" onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== x.name && change([{ ...x, name: e.target.value.trim() }])} /> : <h3>{x.name} <TotalsTip name={x.name} blocks={x.blocks} /></h3>}
                   {x.hint && <div className="small muted">{x.hint}</div>}
                 </div>
                 <button className="btn sm" onClick={() => setOpen(open === x.id ? null : x.id)}>{open === x.id ? 'Pronto' : 'Editar'}</button>
@@ -298,7 +323,7 @@ function TemplatesTab({ t }: { t: string }) {
                   ))}
                   <div className="row wrap" style={{ marginTop: 10 }}>
                     <button className="btn sm" onClick={() => setForm({ tpl: x, isNew: true, block: { id: uid(), kind: 'pessoal', title: '', start: 14 * 60, min: 60 } })}><Icon name="plus" size={14} /> Bloco</button>
-                    <button className="btn sm ghost" onClick={() => copy(x)}><Icon name="copy" size={14} /> Duplicar</button>
+                    <button className="btn sm ghost" onClick={() => setNewFrom(x.id)}><Icon name="copy" size={14} /> Duplicar</button>
                     {preset ? x !== preset && <button className="btn sm ghost" onClick={() => change([{ ...preset, weekdays: x.weekdays }])}>Horários originais</button> : <button className="btn sm ghost danger" onClick={() => removeTpl(x)}><Icon name="trash" size={14} /> Excluir</button>}
                   </div>
                 </div>
@@ -307,6 +332,7 @@ function TemplatesTab({ t }: { t: string }) {
           )
         })}
       </div>
+      {newFrom && <NewTemplate tpls={tpls} base={newFrom} onCreate={create} onClose={() => setNewFrom(null)} />}
       {form && <BlockForm block={form.block} isNew={form.isNew} blocks={form.tpl.blocks} onClose={() => setForm(null)} onSave={(blocks) => { change([{ ...form.tpl, blocks }]); setForm(null) }} />}
     </>
   )

@@ -1,4 +1,5 @@
 const P: Record<string, string> = {
+  info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01',
   clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.5 2',
   dumbbell: 'M6 7v10M18 7v10M3 9.5v5M21 9.5v5M6 12h12',
   briefcase: 'M4 8h16v12H4zM9 8V5h6v3M4 13h16',

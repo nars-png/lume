@@ -935,7 +935,10 @@ table.thermo-t th.num { text-align: right; }
 .rt-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .rt-date { min-width: 128px; text-align: center; line-height: 1.25; }
 .rt-date b, .rt-date span { display: block; font-weight: 500; }
-.rt-model { margin-left: auto; width: 210px; }
+.rt-model { margin-left: auto; width: 246px; display: flex; align-items: center; gap: 6px; }
+.rt-model > :last-child { flex: 1; min-width: 0; }
+.rt-info { border: 0; background: none; padding: 5px; border-radius: 50%; color: var(--muted); cursor: help; display: inline-grid; vertical-align: middle; }
+.rt-info:hover, .rt-info:focus-visible { color: var(--primary); background: var(--soft); }
 .rt-undo { background: var(--soft); border-radius: 10px; padding: 6px 12px; margin-bottom: 10px; }
 
 .rt-day { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }

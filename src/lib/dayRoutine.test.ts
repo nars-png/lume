@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Data, DayBlock, StudyLog } from '../types'
-import { assignWeekday, dayOf, doneByBlock, endOf, freezePast, NORMAL, nowAndNext, place, PRESETS, REST, suggestedStart, switchTemplate, templatesOf, totalsByKind } from './dayRoutine'
+import { assignWeekday, dayOf, dayTip, doneByBlock, endOf, freezePast, NORMAL, nowAndNext, place, PRESETS, REST, suggestedStart, switchTemplate, templatesOf, totalsByKind } from './dayRoutine'
 
 const data = (x: Partial<Data> = {}, dayStart?: string) => ({ dayTemplates: {}, routineDays: {}, settings: { dayStart }, ...x }) as unknown as Data
 const normal = PRESETS[0].blocks
@@ -69,6 +69,9 @@ describe('planejado x feito', () => {
   it('soma por tipo, e estudo num dia sem bloco de estudo também aparece', () => {
     expect(totalsByKind(normal, [log(60)]).find((x) => x.kind === 'estudo')).toEqual({ kind: 'estudo', planned: 270, done: 60 })
     expect(totalsByKind(PRESETS[4].blocks, [log(60)])[0]).toEqual({ kind: 'estudo', planned: 0, done: 60 })
+  })
+  it('balão soma o dia do modelo, com o sono', () => {
+    expect(dayTip('Dia normal', normal).split('\n')).toEqual(['Dia normal', '4h30 de estudo', '1h30 de trabalho', '2h de treino', '2h30 de descanso', '1h30 de lazer', '1h30 de leitura', '1h de refeições', '30min de casa e pessoal', '9h de sono'])
   })
   it('agora e depois, inclusive de madrugada', () => {
     expect(nowAndNext(normal, 9 * 60).now!.kind).toBe('treino')
