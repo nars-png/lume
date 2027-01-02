@@ -17,6 +17,7 @@ import { syncNucleus } from './lib/nucleus'
 import { errorReviewChanges } from './lib/errorReviews'
 import { TEC_RELEVANCE, UFC_RELEVANCE } from './lib/relevanceData'
 import Home from './pages/Home'
+import DayRoutine from './pages/DayRoutine'
 import Plans from './pages/Plans'
 import Careers from './pages/Careers'
 import Edital from './pages/Edital'
@@ -35,6 +36,7 @@ import { Picker } from './components/Picker'
 
 const NAV: { p: Page; l: string; i: string; sub: string }[] = [
   { p: 'inicio', l: 'Início', i: 'home', sub: 'O que vamos estudar hoje?' },
+  { p: 'rotina', l: 'Rotina', i: 'clock', sub: 'Seu dia em blocos: estudo, treino, trabalho e descanso, cada um na sua hora' },
   { p: 'planos', l: 'Planos', i: 'folder', sub: 'Seus concursos. O estudo de um tópico vale para todos os planos que o têm.' },
   { p: 'cargos', l: 'Cargos', i: 'compare', sub: 'Cada cargo em detalhe, comparativos e datas dos concursos' },
   { p: 'edital', l: 'Edital', i: 'list', sub: 'Edital verticalizado: tópicos, progresso e desempenho' },
@@ -53,6 +55,7 @@ const MOBILE_MAIN: Page[] = ['inicio', 'edital', 'revisoes', 'estatisticas']
 
 function PageView({ page }: { page: Page }) {
   switch (page) {
+    case 'rotina': return <DayRoutine />
     case 'planos': return <Plans />
     case 'cargos': return <Careers />
     case 'edital': return <Edital />
@@ -196,9 +199,9 @@ export default function App() {
           <small>Estudos</small>
           <b className="lume-word">Lume</b>
         </div>
-        <nav className="nav">{NAV.slice(0, 12).map(navBtn)}</nav>
+        <nav className="nav">{NAV.slice(0, 13).map(navBtn)}</nav>
         <div className="sep">Organização</div>
-        <nav className="nav">{NAV.slice(12).map(navBtn)}</nav>
+        <nav className="nav">{NAV.slice(13).map(navBtn)}</nav>
         <div className="grow" />
         <div className="sync-pill" title={sync.detail}>
           <span className="dot" style={{ background: sync.color }} /> {sync.label}
