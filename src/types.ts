@@ -306,13 +306,23 @@ export interface Challenge extends Base {
   marks?: string[]
 }
 
-/** tipos de bloco da página Rotina; refeição, pessoal e sono compõem o dia, mas não são cobrados */
-export type BlockKind = 'estudo' | 'trabalho' | 'treino' | 'descanso' | 'lazer' | 'leitura' | 'refeicao' | 'pessoal' | 'sono'
+/** tipos de bloco da página Rotina; refeição, pessoal, sono e fora (imprevisto) compõem o dia, mas não são cobrados */
+export type BlockKind = 'estudo' | 'trabalho' | 'treino' | 'descanso' | 'lazer' | 'leitura' | 'refeicao' | 'pessoal' | 'sono' | 'fora'
+
+/** Atividade criada por ela para os blocos da Rotina */
+export interface Activity extends Base {
+  name: string
+  icon: string
+  color: string
+  /** tem planejado x feito, como treino ou leitura */
+  tracked?: boolean
+}
 
 /** Um pedaço do dia na página Rotina (ver src/lib/dayRoutine.ts) */
 export interface DayBlock {
   id: ID
-  kind: BlockKind
+  /** BlockKind ou o id de uma atividade dela (`activities`) */
+  kind: string
   title: string
   /** minutos desde 00:00 */
   start: number
@@ -407,8 +417,9 @@ export interface Data {
   challenges: Record<ID, Challenge>
   dayTemplates: Record<ID, DayTemplate>
   routineDays: Record<ID, RoutineDay>
+  activities: Record<ID, Activity>
   settings: Settings
 }
 
 export type Collection = Exclude<keyof Data, 'settings'>
-export const COLLECTIONS: Collection[] = ['subjects', 'topics', 'plans', 'logs', 'reviews', 'cycles', 'events', 'goals', 'bulletins', 'devices', 'challenges', 'dayTemplates', 'routineDays']
+export const COLLECTIONS: Collection[] = ['subjects', 'topics', 'plans', 'logs', 'reviews', 'cycles', 'events', 'goals', 'bulletins', 'devices', 'challenges', 'dayTemplates', 'routineDays', 'activities']

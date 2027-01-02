@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Data, DayBlock, StudyLog } from '../types'
-import { assignWeekday, dayOf, dayTip, doneByBlock, endOf, freezePast, NORMAL, nowAndNext, place, PRESETS, REST, suggestedStart, switchTemplate, templatesOf, totalsByKind } from './dayRoutine'
+import { assignWeekday, dayOf, dayTip, doneByBlock, endOf, freezePast, NORMAL, nowAndNext, place, PRESETS, REST, suggestedStart, switchTemplate, takeOver, kindsOf, templatesOf, totalsByKind } from './dayRoutine'
 
 const data = (x: Partial<Data> = {}, dayStart?: string) => ({ dayTemplates: {}, routineDays: {}, settings: { dayStart }, ...x }) as unknown as Data
 const normal = PRESETS[0].blocks
@@ -50,6 +50,32 @@ describe('encaixe', () => {
   })
   it('recusa o que passa da meia-noite', () => {
     expect(place(normal, { id: 'x', kind: 'trabalho', title: '', start: 23 * 60, min: 120 })).toBeNull()
+  })
+  const dentist = { id: 'd', kind: 'fora', title: 'Dentista', start: 480, min: 210 }
+  it('imprevisto toma o horário e a tarde fica onde está', () => {
+    const r = takeOver(normal, dentist)!
+    expect(r.map((b) => b.title).slice(0, 4)).toEqual(['Estudo com café', 'Dentista', 'Almoço', 'TV e soneca'])
+    expect(find(r, 'Almoço')).toMatchObject({ start: 690, min: 30 })
+    expect(find(r, 'Estudo da tarde').start).toBe(870)
+    expect(clean(r)).toBe(true)
+    expect(takeOver(normal, { ...dentist, start: 23 * 60 })).toBeNull()
+  })
+  it('imprevisto no meio divide o bloco em dois', () => {
+    const r = takeOver(normal, { ...dentist, start: 750, min: 60 })!
+    const two = r.filter((b) => b.title === 'TV e soneca')
+    expect(two.map((b) => [b.start, b.min])).toEqual([[720, 30], [810, 60]])
+    expect(new Set(r.map((b) => b.id)).size).toBe(r.length)
+  })
+  it('trocar de modelo mantém o imprevisto', () => {
+    const r = switchTemplate(takeOver(normal, dentist)!, PRESETS[2])
+    expect(find(r, 'Dentista').start).toBe(480)
+    expect(clean(r)).toBe(true)
+  })
+  it('atividade dela vale como tipo, mesmo depois de excluída', () => {
+    const k = kindsOf({ a: { id: 'a', updatedAt: 1, name: 'Inglês', icon: 'cap', color: '#111', tracked: true, deleted: true } })
+    expect(k.of('a').l).toBe('Inglês')
+    expect(k.list.some((x) => x.v === 'a')).toBe(false)
+    expect(totalsByKind([{ id: '1', kind: 'a', title: '', start: 0, min: 60, done: 30 }], [], k)).toEqual([{ kind: 'a', planned: 60, done: 30 }])
   })
   it('trocar de modelo mantém o que já foi feito', () => {
     const cur = normal.map((b) => (b.kind === 'treino' ? { ...b, done: 120 } : b))
