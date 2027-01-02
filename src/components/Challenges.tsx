@@ -2,25 +2,16 @@ import { useMemo, useState } from 'react'
 import { useData } from '../hooks'
 import { live, uid, useStore } from '../store'
 import { useUI } from '../uiStore'
-import type { ChallengeMetric, ChallengeTarget } from '../types'
+import type { Challenge, ChallengeMetric, ChallengeTarget } from '../types'
 import { achievements, missingText, nearest } from '../lib/achievements'
 import { challengeStates, isOpen, MAX_ACTIVE, suggestions, type ChallengeState, type Suggestion } from '../lib/challenges'
 import { addDays, diffDays, fmtDate, fmtMin, longWeekday, startOfWeek, today } from '../lib/date'
+import { ChallengeForm } from './ChallengeForm'
 import { Icon } from './Icon'
+import { labelOf, METRIC, val } from './challengeMetrics'
 import { MedalArt, plateText } from './Medal'
 import { Bar, Empty, Modal } from './ui'
 
-const METRIC: Record<ChallengeMetric, { l: string; field: string }> = {
-  dias: { l: 'Dias de estudo', field: 'Dias de estudo' },
-  minutos: { l: 'Tempo', field: 'Horas de estudo' },
-  questoes: { l: 'Questões', field: 'Questões' },
-  aproveitamento: { l: 'Acerto no período', field: 'Acerto mínimo (%)' },
-  erros: { l: 'Erros recuperados', field: 'Erros recuperados' },
-  simulados: { l: 'Simulados', field: 'Simulados' },
-  revisoes: { l: 'Revisões feitas', field: 'Revisões feitas' },
-  metas: { l: 'Metas cumpridas', field: 'Metas cumpridas' },
-}
-const val = (m: ChallengeMetric, n: number) => (m === 'minutos' ? fmtMin(n) : m === 'aproveitamento' ? `${n}%` : String(n))
 const period = (a: string, b: string) => `${fmtDate(a, true)} a ${fmtDate(b, true)}`
 
 function when(s: ChallengeState, t: string): string {
@@ -36,7 +27,7 @@ function Targets({ s }: { s: ChallengeState }) {
       {s.targets.map((x) => (
         <div key={x.metric}>
           <div className="row between small">
-            <span>{METRIC[x.metric].l}</span>
+            <span>{labelOf(x)}</span>
             <span>{x.met && <Icon name="check" size={13} />} <b>{val(x.metric, x.value)}</b> de {val(x.metric, x.goal)}</span>
           </div>
           <Bar pct={(100 * x.value) / x.goal} kind={x.met ? 'ok' : 'accent'} />
@@ -88,6 +79,17 @@ function AcceptModal({ base, options, onClose }: { base: Suggestion; options: { 
   )
 }
 
+/** meta marcada à mão: uma marca por dia, que ela pode desfazer */
+function MarkToday({ c, t }: { c: Challenge; t: string }) {
+  const marks = c.marks ?? []
+  const on = marks.includes(t)
+  return (
+    <button className={'btn sm' + (on ? '' : ' primary')} style={{ alignSelf: 'flex-start' }} aria-pressed={on} onClick={() => useStore.getState().set('challenges', { ...c, marks: on ? marks.filter((d) => d !== t) : [...marks, t] })}>
+      <Icon name={on ? 'x' : 'check'} size={14} /> {on ? 'Desmarcar hoje' : 'Cumpri hoje'}
+    </button>
+  )
+}
+
 export function ChallengesTab() {
   const data = useData()
   const t = today()
@@ -98,6 +100,7 @@ export function ChallengesTab() {
   const now = useMemo(() => suggestions(data, t, t), [data, t])
   const later = useMemo(() => suggestions(data, monday, t), [data, monday, t])
   const [pick, setPick] = useState<Suggestion | null>(null)
+  const [form, setForm] = useState<{ edit?: Challenge; copy?: Challenge } | null>(null)
   const [leave, setLeave] = useState<string | null>(null)
   const full = open.length >= MAX_ACTIVE
   const names = (s: { planId?: string; subjectId?: string }) => (s.planId ? data.plans[s.planId]?.name : s.subjectId ? data.subjects[s.subjectId]?.name : 'todos os planos')
@@ -105,18 +108,22 @@ export function ChallengesTab() {
   return (
     <div className="stack">
       <div className="card">
-        <div className="card-h"><span className="label">Seus desafios</span><span className="small muted">{open.length} de {MAX_ACTIVE}</span></div>
-        {!open.length && <Empty title="Nenhum desafio aberto">Escolha um abaixo. Um de cada vez já é bastante.</Empty>}
+        <div className="card-h"><span className="label">Seus desafios</span><div className="row"><span className="small muted">{open.length} de {MAX_ACTIVE}</span><button className="btn sm primary" disabled={full} onClick={() => setForm({})}><Icon name="plus" size={14} /> Criar desafio</button></div></div>
+        {!open.length && <Empty title="Nenhum desafio aberto">Crie o seu ou escolha uma sugestão abaixo. Um de cada vez já é bastante.</Empty>}
         <div className="grid g2">
           {open.map((s) => (
             <div key={s.challenge.id} className="ch">
               <div className="row between"><b>{s.challenge.title}</b><span className="tag pri">{when(s, t)}</span></div>
               <div className="xs muted">{period(s.challenge.start, s.challenge.end)} · conta {names(s.challenge)}</div>
               <Targets s={s} />
+              {s.status === 'ativo' && s.challenge.targets.some((x) => x.metric === 'manual') && <MarkToday c={s.challenge} t={t} />}
               {leave === s.challenge.id ? (
                 <div className="row wrap small"><span className="grow">Sair apaga este desafio. Seus estudos continuam.</span><button className="btn sm" onClick={() => setLeave(null)}>Ficar</button><button className="btn sm danger" onClick={() => { useStore.getState().remove('challenges', s.challenge.id); setLeave(null) }}>Sair</button></div>
               ) : (
-                <button className="btn sm ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setLeave(s.challenge.id)}>Sair do desafio</button>
+                <div className="row" style={{ marginTop: 'auto' }}>
+                  {s.challenge.kind === 'proprio' && <button className="btn sm ghost" onClick={() => setForm({ edit: s.challenge })}>Editar</button>}
+                  <button className="btn sm ghost" onClick={() => setLeave(s.challenge.id)}>Sair do desafio</button>
+                </div>
               )}
             </div>
           ))}
@@ -145,12 +152,14 @@ export function ChallengesTab() {
           <span className="label">Desafios anteriores</span>
           {past.map((s) => (
             <div key={s.challenge.id} className="list-item">
-              <div className="grow"><b>{s.challenge.title}</b><div className="xs muted">{period(s.challenge.start, s.challenge.end)}</div><div className="small">{s.targets.map((x) => `${METRIC[x.metric].l}: ${val(x.metric, x.value)} de ${val(x.metric, x.goal)}`).join(' · ')}</div></div>
+              <div className="grow"><b>{s.challenge.title}</b><div className="xs muted">{period(s.challenge.start, s.challenge.end)}</div><div className="small">{s.targets.map((x) => `${labelOf(x)}: ${val(x.metric, x.value)} de ${val(x.metric, x.goal)}`).join(' · ')}</div></div>
               {s.doneOn ? <span className="tag ok">concluído em {fmtDate(s.doneOn, true)}</span> : <span className="tag">chegou a {Math.round(100 * s.progress)}%</span>}
+              <button className="btn sm ghost" disabled={full} onClick={() => setForm({ copy: s.challenge })}>Repetir</button>
             </div>
           ))}
         </div>
       )}
+      {form && <ChallengeForm {...form} onClose={() => setForm(null)} />}
       {pick && (
         <AcceptModal
           base={pick}
@@ -179,6 +188,7 @@ export function AwardsCard() {
         <div key={s.challenge.id} className="ch-mini">
           <div className="row between small"><b>{s.challenge.title}</b><span className="muted">{when(s, t)}</span></div>
           {s.status === 'ativo' && <Targets s={s} />}
+          {s.status === 'ativo' && s.challenge.targets.some((x) => x.metric === 'manual') && <MarkToday c={s.challenge} t={t} />}
         </div>
       ))}
       {near && (

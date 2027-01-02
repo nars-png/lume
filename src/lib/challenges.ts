@@ -46,6 +46,9 @@ const live = <T extends { deleted?: boolean }>(r: Record<ID, T> | undefined) => 
 function measure(data: Data, c: Challenge, logs: StudyLog[], until: string): TargetState[] {
   const ls = logs.filter((l) => l.date <= until)
   const add = (f: (l: StudyLog) => number) => ls.reduce((a, l) => a + f(l), 0)
+  // revisões, metas e tópicos seguem o mesmo recorte dos estudos: o plano ou a disciplina do desafio
+  const scope = c.planId ? scopeOf(data, c.planId) : null
+  const mine = (x: { topicId: ID | null; subjectId: ID | null }) => (!c.subjectId || x.subjectId === c.subjectId) && (!scope?.plan || logInScope(data, scope, x as StudyLog))
   const inside = (d?: string | null) => !!d && d >= c.start && d <= until
   return c.targets.map((g) => {
     let value = 0
@@ -59,9 +62,13 @@ function measure(data: Data, c: Challenge, logs: StudyLog[], until: string): Tar
         break
       }
       case 'erros': value = add((l) => l.redo?.right ?? 0); break
-      case 'simulados': value = new Set(ls.filter((l) => l.routine === 'simulado').map((l) => `${l.date} ${l.mockPlan ?? ''}`)).size; break
-      case 'revisoes': value = new Set(live(data.reviews).filter((r) => r.status === 'feita' && inside(r.doneAt)).map((r) => `${r.topicId} ${r.doneAt}`)).size; break
-      case 'metas': value = live(data.goals).filter((x) => x.done && (!c.planId || x.planId === c.planId) && inside(x.doneAt)).length; break
+      case 'simulados': value = new Set(ls.filter((l) => l.routine === 'simulado' && (!c.planId || !l.mockPlan || l.mockPlan === c.planId)).map((l) => `${l.date} ${l.mockPlan ?? ''}`)).size; break
+      case 'revisoes': value = new Set(live(data.reviews).filter((r) => r.status === 'feita' && inside(r.doneAt) && ((!c.planId && !c.subjectId) || (!r.bulletinId && mine(r)))).map((r) => `${r.topicId} ${r.doneAt}`)).size; break
+      case 'metas': value = live(data.goals).filter((x) => x.done && (!c.planId || x.planId === c.planId) && (!c.subjectId || x.subjectId === c.subjectId) && inside(x.doneAt)).length; break
+      case 'topicos': value = live(data.topics).filter((x) => x.done && inside(x.doneAt?.slice(0, 10)) && mine({ topicId: x.id, subjectId: x.subjectId })).length; break
+      case 'paginas': value = add((l) => l.pages); break
+      case 'informativos': value = live(data.bulletins).filter((b) => inside(b.readAt)).length; break
+      case 'manual': value = new Set((c.marks ?? []).filter(inside)).size; break
     }
     return { ...g, value, met: value >= g.goal }
   })
@@ -86,6 +93,33 @@ export function challengeStates(data: Data, t: string): ChallengeState[] {
 }
 export const isOpen = (s: ChallengeState) => s.status === 'ativo' || s.status === 'futuro'
 export const completedChallenges = (data: Data, t: string) => challengeStates(data, t).filter((s): s is ChallengeState & { doneOn: string } => !!s.doneOn)
+
+/** desafio criado por ela: limite do período e o que impede de salvar */
+export const MAX_DAYS = 180
+
+export interface ChallengeDraft {
+  title: string
+  start: string
+  end: string
+  targets: ChallengeTarget[]
+}
+export function draftProblem(d: ChallengeDraft): string | null {
+  if (!d.title.trim()) return 'Dê um nome ao desafio.'
+  if (!d.start || !d.end) return 'Complete as datas.'
+  const days = diffDays(d.end, d.start) + 1
+  if (days < 1) return 'O último dia precisa ser depois do primeiro.'
+  if (days > MAX_DAYS) return `O período vai até ${MAX_DAYS} dias.`
+  if (!d.targets.length) return 'Escolha pelo menos uma meta.'
+  for (const x of d.targets) {
+    if (!(x.goal > 0)) return 'Preencha o número de cada meta.'
+    if (x.metric === 'manual' && !x.label?.trim()) return 'Escreva o que você vai marcar.'
+    if ((x.metric === 'dias' || x.metric === 'manual') && x.goal > days) return `O período tem ${days} ${days === 1 ? 'dia' : 'dias'}: a meta não pode pedir mais que isso.`
+    if (x.metric === 'aproveitamento' && x.goal > 100) return 'O acerto vai até 100%.'
+  }
+  // sem um mínimo de questões, uma única questão certa fecharia o desafio
+  if (d.targets.some((x) => x.metric === 'aproveitamento') && !d.targets.some((x) => x.metric === 'questoes')) return 'Junto do acerto, escolha quantas questões.'
+  return null
+}
 
 const usable = (p: Plan | undefined): p is Plan => !!p && !p.deleted && !p.archived && !p.hold
 

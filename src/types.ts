@@ -279,11 +279,13 @@ export interface BulletinGoal {
   past?: (BulletinPace & { until: string })[]
 }
 
-export type ChallengeKind = 'estreia' | 'semana' | 'retomada' | 'revisoes' | 'erros' | 'virada' | 'questoes' | 'simulados'
-export type ChallengeMetric = 'dias' | 'minutos' | 'questoes' | 'aproveitamento' | 'erros' | 'simulados' | 'revisoes' | 'metas'
+export type ChallengeKind = 'estreia' | 'semana' | 'retomada' | 'revisoes' | 'erros' | 'virada' | 'questoes' | 'simulados' | 'proprio'
+export type ChallengeMetric = 'dias' | 'minutos' | 'questoes' | 'aproveitamento' | 'erros' | 'simulados' | 'revisoes' | 'metas' | 'topicos' | 'paginas' | 'informativos' | 'manual'
 export interface ChallengeTarget {
   metric: ChallengeMetric
   goal: number
+  /** só em `manual`: o que ela combinou consigo mesma */
+  label?: string
 }
 
 /** Desafio que ela aceitou (ver src/lib/challenges.ts). O progresso não fica aqui: sai dos registros. */
@@ -300,6 +302,8 @@ export interface Challenge extends Base {
   planId?: ID
   /** conta só esta disciplina */
   subjectId?: ID
+  /** dias marcados à mão, para a meta `manual` (AAAA-MM-DD) */
+  marks?: string[]
 }
 
 /** tipos de bloco da página Rotina; refeição, pessoal e sono compõem o dia, mas não são cobrados */
