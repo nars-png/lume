@@ -11,7 +11,7 @@ const world = (...plans: Plan[]): Data => ({
   subjects: { s: { id: 's', updatedAt: 0, name: 'S', color: '' } },
   topics: Object.fromEntries(['a', 'b', 'c', 'd', 'x', 'pai', 'filho'].map((id, order) => [id, { id, updatedAt: 0, subjectId: 's', parentId: id === 'filho' ? 'pai' : null, title: id, order }])),
   plans: Object.fromEntries(plans.map((p) => [p.id, p])),
-  logs: {}, reviews: {}, cycles: {}, events: {}, goals: {}, bulletins: {}, devices: {}, challenges: {}, dayTemplates: {}, routineDays: {},
+  logs: {}, reviews: {}, cycles: {}, events: {}, goals: {}, bulletins: {}, devices: {}, challenges: {}, dayTemplates: {}, routineDays: {}, activities: {},
   settings: { updatedAt: 0, reviewIntervals: [1, 7], weeklyGoalMin: 0, weeklyQuestionsGoal: 0 },
 })
 const A = () => mk('A', { a: 80, b: 15, c: 5 })

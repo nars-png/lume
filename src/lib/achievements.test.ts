@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Challenge, Data, Plan, Review, StudyLog } from '../types'
 import { emptyData } from '../store'
 import { achievements, currentStreak, earnedMedals, type FamilyId } from './achievements'
-import { challengeState, suggestions } from './challenges'
+import { challengeState, draftProblem, suggestions } from './challenges'
 import { ENAP } from './editaisData'
 
 let n = 0
@@ -79,5 +79,29 @@ describe('desafios', () => {
     expect(s).toMatchObject({ start: '2027-01-04', end: '2027-01-10', targets: [{ metric: 'dias', goal: 5 }, { metric: 'minutos', goal: 600 }] })
     const taken = { ...d, challenges: { c: ch({ ...s }) } }
     expect(suggestions(taken, '2026-12-31', '2026-12-31').some((x) => x.kind === 'estreia')).toBe(false)
+  })
+
+  it('o próprio conta só o plano ou a disciplina escolhidos', () => {
+    const rv = (id: string, subjectId: string) => ({ id, updatedAt: 0, topicId: id, subjectId, dueDate: '2027-01-05', doneAt: '2027-01-05', intervalDays: 1, sourceDate: '2027-01-04', status: 'feita' as const })
+    const tp = (id: string, subjectId: string) => ({ id, updatedAt: 0, subjectId, parentId: null, title: id, order: 0, done: true, doneAt: '2027-01-05' })
+    const d = base([log('2027-01-05', { pages: 12 }), log('2027-01-05', { subjectId: 'z', pages: 30 })], { reviews: rec([rv('a', 's'), rv('b', 'z')]), topics: rec([tp('a', 's'), tp('b', 'z')]), plans: { [plan.id]: plan } })
+    const targets = (['revisoes', 'topicos', 'paginas'] as const).map((metric) => ({ metric, goal: 99 }))
+    const values = (p: Partial<Challenge>) => challengeState(d, ch({ targets, ...p }), '2027-01-06').targets.map((x) => x.value)
+    expect(values({})).toEqual([2, 2, 42])
+    expect(values({ subjectId: 's' })).toEqual([1, 1, 12])
+    expect(values({ planId: plan.id })).toEqual([1, 1, 12])
+  })
+  it('meta marcada à mão conta um por dia e só dentro do período', () => {
+    const c = ch({ targets: [{ metric: 'manual', goal: 2, label: 'Lei seca' }], marks: ['2027-01-03', '2027-01-05', '2027-01-05', '2027-01-07'] })
+    expect(challengeState(base([]), c, '2027-01-06')).toMatchObject({ status: 'ativo', progress: 0.5 })
+    expect(challengeState(base([]), c, '2027-01-08').doneOn).toBe('2027-01-07')
+  })
+  it('recusa desafio impossível ou que se cumpre sozinho', () => {
+    const ok = { title: 'x', start: '2027-01-04', end: '2027-01-10', targets: [{ metric: 'dias' as const, goal: 7 }] }
+    expect(draftProblem(ok)).toBeNull()
+    expect(draftProblem({ ...ok, targets: [{ metric: 'dias', goal: 8 }] })).toMatch('7 dias')
+    expect(draftProblem({ ...ok, end: '2027-01-03' })).toBeTruthy()
+    expect(draftProblem({ ...ok, targets: [{ metric: 'aproveitamento', goal: 80 }] })).toMatch('questões')
+    expect(draftProblem({ ...ok, targets: [{ metric: 'questoes', goal: 0 }] })).toBeTruthy()
   })
 })

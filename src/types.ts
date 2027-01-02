@@ -279,11 +279,13 @@ export interface BulletinGoal {
   past?: (BulletinPace & { until: string })[]
 }
 
-export type ChallengeKind = 'estreia' | 'semana' | 'retomada' | 'revisoes' | 'erros' | 'virada' | 'questoes' | 'simulados'
-export type ChallengeMetric = 'dias' | 'minutos' | 'questoes' | 'aproveitamento' | 'erros' | 'simulados' | 'revisoes' | 'metas'
+export type ChallengeKind = 'estreia' | 'semana' | 'retomada' | 'revisoes' | 'erros' | 'virada' | 'questoes' | 'simulados' | 'proprio'
+export type ChallengeMetric = 'dias' | 'minutos' | 'questoes' | 'aproveitamento' | 'erros' | 'simulados' | 'revisoes' | 'metas' | 'topicos' | 'paginas' | 'informativos' | 'manual'
 export interface ChallengeTarget {
   metric: ChallengeMetric
   goal: number
+  /** só em `manual`: o que ela combinou consigo mesma */
+  label?: string
 }
 
 /** Desafio que ela aceitou (ver src/lib/challenges.ts). O progresso não fica aqui: sai dos registros. */
@@ -300,15 +302,27 @@ export interface Challenge extends Base {
   planId?: ID
   /** conta só esta disciplina */
   subjectId?: ID
+  /** dias marcados à mão, para a meta `manual` (AAAA-MM-DD) */
+  marks?: string[]
 }
 
-/** tipos de bloco da página Rotina; refeição, pessoal e sono compõem o dia, mas não são cobrados */
-export type BlockKind = 'estudo' | 'trabalho' | 'treino' | 'descanso' | 'lazer' | 'leitura' | 'refeicao' | 'pessoal' | 'sono'
+/** tipos de bloco da página Rotina; refeição, pessoal, sono e fora (imprevisto) compõem o dia, mas não são cobrados */
+export type BlockKind = 'estudo' | 'trabalho' | 'treino' | 'descanso' | 'lazer' | 'leitura' | 'refeicao' | 'pessoal' | 'sono' | 'fora'
+
+/** Atividade criada por ela para os blocos da Rotina */
+export interface Activity extends Base {
+  name: string
+  icon: string
+  color: string
+  /** tem planejado x feito, como treino ou leitura */
+  tracked?: boolean
+}
 
 /** Um pedaço do dia na página Rotina (ver src/lib/dayRoutine.ts) */
 export interface DayBlock {
   id: ID
-  kind: BlockKind
+  /** BlockKind ou o id de uma atividade dela (`activities`) */
+  kind: string
   title: string
   /** minutos desde 00:00 */
   start: number
@@ -403,8 +417,9 @@ export interface Data {
   challenges: Record<ID, Challenge>
   dayTemplates: Record<ID, DayTemplate>
   routineDays: Record<ID, RoutineDay>
+  activities: Record<ID, Activity>
   settings: Settings
 }
 
 export type Collection = Exclude<keyof Data, 'settings'>
-export const COLLECTIONS: Collection[] = ['subjects', 'topics', 'plans', 'logs', 'reviews', 'cycles', 'events', 'goals', 'bulletins', 'devices', 'challenges', 'dayTemplates', 'routineDays']
+export const COLLECTIONS: Collection[] = ['subjects', 'topics', 'plans', 'logs', 'reviews', 'cycles', 'events', 'goals', 'bulletins', 'devices', 'challenges', 'dayTemplates', 'routineDays', 'activities']

@@ -2,28 +2,55 @@
 //
 // Cada dia segue o modelo do seu dia da semana. Ao ajustar ou marcar um bloco, o dia ganha um registro próprio
 // (RoutineDay) e deixa de acompanhar o modelo. O tempo de estudo não é marcado aqui: vem dos registros de estudo.
-import type { BlockKind, Data, DayBlock, DayTemplate, ID, RoutineDay, StudyLog } from '../types'
+import type { Activity, BlockKind, Data, DayBlock, DayTemplate, ID, RoutineDay, StudyLog } from '../types'
 import { addDays, fmtMin, parseISO } from './date'
 import { logEnd } from './agenda'
 
-export const KINDS: { v: BlockKind; l: string; icon: string; color: string }[] = [
-  { v: 'estudo', l: 'Estudo', icon: 'book', color: 'var(--k-estudo)' },
-  { v: 'trabalho', l: 'Trabalho', icon: 'briefcase', color: 'var(--k-trabalho)' },
-  { v: 'treino', l: 'Treino', icon: 'dumbbell', color: 'var(--k-treino)' },
-  { v: 'descanso', l: 'Descanso', icon: 'couch', color: 'var(--k-descanso)' },
-  { v: 'lazer', l: 'Lazer', icon: 'tv', color: 'var(--k-lazer)' },
-  { v: 'leitura', l: 'Leitura', icon: 'openbook', color: 'var(--k-leitura)' },
+export interface Kind {
+  v: string
+  l: string
+  icon: string
+  color: string
+  /** tem planejado x feito */
+  tracked?: boolean
+}
+
+const BUILTIN: (Kind & { v: BlockKind })[] = [
+  { v: 'estudo', l: 'Estudo', icon: 'book', color: 'var(--k-estudo)', tracked: true },
+  { v: 'trabalho', l: 'Trabalho', icon: 'briefcase', color: 'var(--k-trabalho)', tracked: true },
+  { v: 'treino', l: 'Treino', icon: 'dumbbell', color: 'var(--k-treino)', tracked: true },
+  { v: 'descanso', l: 'Descanso', icon: 'couch', color: 'var(--k-descanso)', tracked: true },
+  { v: 'lazer', l: 'Lazer', icon: 'tv', color: 'var(--k-lazer)', tracked: true },
+  { v: 'leitura', l: 'Leitura', icon: 'openbook', color: 'var(--k-leitura)', tracked: true },
   { v: 'refeicao', l: 'Refeição', icon: 'food', color: 'var(--k-neutro)' },
   { v: 'pessoal', l: 'Casa e pessoal', icon: 'home', color: 'var(--k-neutro)' },
   { v: 'sono', l: 'Sono', icon: 'moon', color: 'var(--k-neutro)' },
+  { v: 'fora', l: 'Fora de casa', icon: 'car', color: 'var(--k-fora)' },
 ]
-export const KIND = Object.fromEntries(KINDS.map((k) => [k.v, k])) as Record<BlockKind, (typeof KINDS)[number]>
 
-/** tipos com planejado x feito */
-export const TRACKED: BlockKind[] = ['estudo', 'treino', 'trabalho', 'descanso', 'lazer', 'leitura']
-export const isTracked = (k: BlockKind) => TRACKED.includes(k)
+/** cores e ícones das atividades criadas por ela */
+export const ACT_COLORS = ['#a8483a', '#5a5fb8', '#77782a', '#8a6042', '#5f6f80', '#8d3f6b', '#c2641f', '#3d72b0', '#4d8a3c', '#8a5fb0', '#b5820f', '#c4487a']
+export const ACT_ICONS = ['health', 'heart', 'people', 'cart', 'car', 'plane', 'phone', 'scale', 'cap', 'music', 'game', 'paw', 'gift', 'sun', 'flame', 'target']
+
+export interface Kinds {
+  /** tipos que ela pode escolher */
+  list: Kind[]
+  /** inclui atividade excluída, que continua nos dias antigos */
+  of(kind: string): Kind
+}
+
+export function kindsOf(activities: Data['activities'] | undefined): Kinds {
+  const own = (a: Activity): Kind => ({ v: a.id, l: a.name, icon: a.icon, color: a.color, tracked: a.tracked })
+  const all = activities ?? {}
+  return {
+    list: [...BUILTIN, ...Object.values(all).filter((a) => !a.deleted).sort((a, b) => a.name.localeCompare(b.name)).map(own)],
+    of: (kind) => BUILTIN.find((k) => k.v === kind) ?? (all[kind] ? own(all[kind]) : { v: kind, l: 'Atividade', icon: 'clock', color: 'var(--k-neutro)' }),
+  }
+}
+const BASE = kindsOf({})
+
 /** encolhem para dar lugar a outro bloco, em vez de empurrar o dia */
-const FLEX: BlockKind[] = ['descanso', 'lazer', 'pessoal', 'sono']
+const FLEX: string[] = ['descanso', 'lazer', 'pessoal', 'sono']
 const MIN_FLEX = 15
 const DAY = 1440
 
@@ -185,11 +212,32 @@ export function place(blocks: DayBlock[], b: DayBlock): DayBlock[] | null {
   return out.some((x) => x.start >= DAY || (x.kind !== 'sono' && endOf(x) > DAY)) ? null : out
 }
 
-/** Troca o modelo do dia sem perder o que já foi marcado. */
+/**
+ * Imprevisto: o bloco toma o horário para si e o resto do dia fica onde está. O que ele cobre inteiro sai;
+ * o que ele cobre em parte encolhe (ou se divide em dois). Sobra menor que 15 minutos também sai.
+ */
+export function takeOver(blocks: DayBlock[], b: DayBlock): DayBlock[] | null {
+  if (b.min < 5 || b.start < 0 || endOf(b) > DAY) return null
+  const out = [b]
+  for (const x of blocks.filter((o) => o.id !== b.id)) {
+    if (x.start >= endOf(b) || endOf(x) <= b.start) {
+      out.push(x)
+      continue
+    }
+    const head = b.start - x.start
+    const tail = endOf(x) - endOf(b)
+    if (head >= 15) out.push({ ...x, min: head })
+    if (tail >= 15) out.push({ ...x, id: head >= 15 ? `${x.id}-${endOf(b)}` : x.id, start: endOf(b), min: tail, ...(head >= 15 ? { done: undefined } : {}) })
+  }
+  return out.sort(byStart)
+}
+
+/** Troca o modelo do dia sem perder o que já foi marcado nem os imprevistos. */
 export function switchTemplate(current: DayBlock[], tpl: DayTemplate): DayBlock[] {
   const kept = current.filter((b) => b.done != null)
   const fresh = tpl.blocks.filter((b) => !kept.some((k) => k.start < endOf(b) && b.start < endOf(k)))
-  return [...kept.map((b) => ({ ...b, id: 'k-' + b.id })), ...fresh].sort(byStart)
+  const day = [...kept.map((b) => ({ ...b, id: 'k-' + b.id })), ...fresh].sort(byStart)
+  return current.filter((b) => b.kind === 'fora').reduce((d, b) => takeOver(d, b) ?? d, day)
 }
 
 /** Passa um dia da semana para outro modelo; devolve só os modelos que mudaram. */
@@ -232,14 +280,14 @@ export function doneByBlock(blocks: DayBlock[], logs: StudyLog[]): Map<ID, numbe
 }
 
 export interface KindTotal {
-  kind: BlockKind
+  kind: string
   planned: number
   done: number
 }
 
 /** planejado x feito por tipo; estudo sem bloco no plano também aparece */
-export function totalsByKind(blocks: DayBlock[], logs: StudyLog[]): KindTotal[] {
-  return TRACKED.map((kind) => {
+export function totalsByKind(blocks: DayBlock[], logs: StudyLog[], kinds: Kinds = BASE): KindTotal[] {
+  return ids(blocks, kinds, ['estudo']).filter((k) => kinds.of(k).tracked).map((kind) => {
     const of = blocks.filter((b) => b.kind === kind)
     return {
       kind,
@@ -249,11 +297,24 @@ export function totalsByKind(blocks: DayBlock[], logs: StudyLog[]): KindTotal[] 
   }).filter((x) => x.planned > 0 || x.done > 0)
 }
 
+/** imprevistos e atividades sem planejado x feito: só o tempo que ocuparam */
+export function extrasByKind(blocks: DayBlock[], kinds: Kinds): { kind: string; min: number }[] {
+  const plain = ['refeicao', 'pessoal', 'sono']
+  return ids(blocks, kinds).filter((k) => !kinds.of(k).tracked && !plain.includes(k)).map((kind) => ({ kind, min: blocks.filter((b) => b.kind === kind).reduce((a, b) => a + b.min, 0) }))
+}
+
+/** tipos usados no dia, na ordem da lista; os excluídos vão para o fim */
+function ids(blocks: DayBlock[], kinds: Kinds, always: string[] = []): string[] {
+  const used = new Set([...always, ...blocks.map((b) => b.kind)])
+  const listed = kinds.list.map((k) => k.v).filter((v) => used.has(v))
+  return [...listed, ...[...used].filter((v) => !listed.includes(v))]
+}
+
 /** balão do modelo: o total previsto de cada coisa no dia, dos principais ao sono */
-export function dayTip(name: string, blocks: DayBlock[]): string {
-  const label: Record<BlockKind, string> = { estudo: 'estudo', trabalho: 'trabalho', treino: 'treino', descanso: 'descanso', lazer: 'lazer', leitura: 'leitura', refeicao: 'refeições', pessoal: 'casa e pessoal', sono: 'sono' }
-  const lines = KINDS.map((k) => ({ k: k.v, min: blocks.filter((b) => b.kind === k.v).reduce((a, b) => a + b.min, 0) })).filter((x) => x.min > 0)
-  return [name, ...lines.map((x) => `${fmtMin(x.min)} de ${label[x.k]}`)].join('\n')
+export function dayTip(name: string, blocks: DayBlock[], kinds: Kinds = BASE): string {
+  const label = (k: string) => (k === 'refeicao' ? 'refeições' : kinds.of(k).l.toLowerCase())
+  const lines = ids(blocks, kinds).map((k) => ({ k, min: blocks.filter((b) => b.kind === k).reduce((a, b) => a + b.min, 0) }))
+  return [name, ...lines.map((x) => (BUILTIN.some((b) => b.v === x.k && b.v !== 'fora') ? `${fmtMin(x.min)} de ${label(x.k)}` : `${fmtMin(x.min)}: ${label(x.k)}`))].join('\n')
 }
 
 export const logsOn = (data: Pick<Data, 'logs'>, date: string) => Object.values(data.logs ?? {}).filter((l) => !l.deleted && l.date === date)
