@@ -1,6 +1,8 @@
-// Sons de foco do cronômetro em tela cheia. Como os alarmes, são gerados no aparelho: sem arquivos,
-// sem direitos de terceiros e funcionam offline. Cada faixa é um trecho que emenda em si mesmo.
+// Sons de foco do cronômetro em tela cheia. Como os alarmes, são gerados no aparelho e funcionam
+// offline. A exceção é a lareira, uma gravação de verdade (licença em src/assets/LICENCAS.md).
+// Cada faixa é um trecho que emenda em si mesmo.
 import { audioContext } from './sounds'
+import lareiraUrl from '../assets/lareira.mp3'
 
 export type TrackId = 'chuva' | 'mar' | 'lareira' | 'marrom' | 'piano' | 'tigelas'
 
@@ -40,6 +42,12 @@ function seamless(rate: number, sec: number, make: () => (i: number) => number):
   const f = make()
   const raw = new Float32Array(n + x)
   for (let i = 0; i < raw.length; i++) raw[i] = f(i)
+  return joinEnds(raw, x)
+}
+
+/** tira os últimos `x` pontos e os funde com os primeiros: o trecho passa a emendar em si mesmo */
+export function joinEnds(raw: Float32Array, x: number): Float32Array {
+  const n = raw.length - x
   const out = raw.slice(0, n)
   for (let i = 0; i < x; i++) {
     const a = (i / x) * (Math.PI / 2)
@@ -76,7 +84,7 @@ function tones(rate: number, sec: number, notes: Tone[], partials: [number, numb
   return ch
 }
 
-function noise(id: 'chuva' | 'mar' | 'lareira' | 'marrom'): Float32Array {
+function noise(id: 'chuva' | 'mar' | 'marrom'): Float32Array {
   const r = NOISE_RATE
   const sec = 24
   if (id === 'marrom') {
@@ -100,33 +108,17 @@ function noise(id: 'chuva' | 'mar' | 'lareira' | 'marrom'): Float32Array {
       }
     })
   }
-  if (id === 'chuva') {
-    const out = seamless(r, sec, () => {
-      const hi = lp(r, 6500)
-      const cut = lp(r, 900)
-      const low = lp(r, 350)
-      return () => { const w = rnd(); const h = hi(w); return (h - cut(h)) * 0.55 + low(w) * 0.9 }
-    })
-    // pingos
-    for (let k = 0; k < sec * 14; k++) {
-      const f = 900 + Math.random() * 2600
-      const v = 0.03 + Math.random() * 0.09
-      addWrapped(out, Math.floor(Math.random() * out.length), Math.round(r * 0.03), (i) => Math.sin((TAU * f * i) / r) * Math.exp(-i / (r * 0.005)) * v)
-    }
-    return out
-  }
-  // lareira: fogo grave com estalos
   const out = seamless(r, sec, () => {
-    const a = lp(r, 130)
-    const b = lp(r, 900)
-    return (i) => { const w = rnd(); return a(w) * (2.2 + 0.5 * Math.sin((TAU * 5 * i) / (r * sec))) + b(w) * 0.25 }
+    const hi = lp(r, 6500)
+    const cut = lp(r, 900)
+    const low = lp(r, 350)
+    return () => { const w = rnd(); const h = hi(w); return (h - cut(h)) * 0.55 + low(w) * 0.9 }
   })
-  for (let k = 0; k < sec * 7; k++) {
-    const big = Math.random() < 0.15
-    const v = big ? 0.35 + Math.random() * 0.25 : 0.06 + Math.random() * 0.16
-    const len = (big ? 0.012 : 0.004) + Math.random() * 0.006
-    const soft = lp(r, 2500 + Math.random() * 3000)
-    addWrapped(out, Math.floor(Math.random() * out.length), Math.round(r * len * 6), (i) => soft(rnd()) * Math.exp(-i / (r * len)) * v * 1.6)
+  // pingos
+  for (let k = 0; k < sec * 14; k++) {
+    const f = 900 + Math.random() * 2600
+    const v = 0.03 + Math.random() * 0.09
+    addWrapped(out, Math.floor(Math.random() * out.length), Math.round(r * 0.03), (i) => Math.sin((TAU * f * i) / r) * Math.exp(-i / (r * 0.005)) * v)
   }
   return out
 }
@@ -144,7 +136,7 @@ function level(ch: Float32Array[], rms: number) {
   for (const c of ch) for (let i = 0; i < c.length; i++) c[i] *= k
 }
 
-export function renderTrack(id: TrackId): { rate: number; channels: Float32Array[] } {
+export function renderTrack(id: Exclude<TrackId, 'lareira'>): { rate: number; channels: Float32Array[] } {
   let rate = NOISE_RATE
   let channels: Float32Array[]
   if (id === 'piano') {
@@ -176,6 +168,22 @@ export function renderTrack(id: TrackId): { rate: number; channels: Float32Array
 
 let cur: { id: TrackId; src: AudioBufferSourceNode; gain: GainNode } | null = null
 let cache: { id: TrackId; buf: AudioBuffer } | null = null
+/** faixa pedida: a lareira carrega de um arquivo, e a pessoa pode pausar ou trocar antes de ficar pronta */
+let want: TrackId | null = null
+let vol = 0
+
+async function loadTrack(a: AudioContext, id: TrackId): Promise<AudioBuffer> {
+  let rate: number
+  let channels: Float32Array[]
+  if (id === 'lareira') {
+    const rec = await a.decodeAudioData(await (await fetch(lareiraUrl)).arrayBuffer())
+    rate = rec.sampleRate
+    channels = Array.from({ length: rec.numberOfChannels }, (_, i) => joinEnds(rec.getChannelData(i), Math.round(rate * 1.5)))
+  } else ({ rate, channels } = renderTrack(id))
+  const buf = a.createBuffer(channels.length, channels[0].length, rate)
+  channels.forEach((c, i) => buf.getChannelData(i).set(c))
+  return buf
+}
 
 const fade = (g: GainNode, to: number, sec: number) => {
   const t = g.context.currentTime
@@ -185,16 +193,17 @@ const fade = (g: GainNode, to: number, sec: number) => {
 }
 
 /** Toca a faixa em loop. Precisa vir de um clique na primeira vez, como os alarmes. */
-export function playMusic(id: TrackId, volume: number) {
+export async function playMusic(id: TrackId, volume: number) {
+  vol = volume
   if (cur?.id === id) return setMusicVolume(volume)
   stopMusic()
+  want = id
   try {
     const a = audioContext()
     if (!a) return
     if (cache?.id !== id) {
-      const { rate, channels } = renderTrack(id)
-      const buf = a.createBuffer(channels.length, channels[0].length, rate)
-      channels.forEach((c, i) => buf.getChannelData(i).set(c))
+      const buf = await loadTrack(a, id)
+      if (want !== id || cur) return
       cache = { id, buf }
     }
     const src = a.createBufferSource()
@@ -204,7 +213,7 @@ export function playMusic(id: TrackId, volume: number) {
     gain.gain.value = 0
     src.connect(gain).connect(a.destination)
     src.start()
-    fade(gain, volume, 1.2)
+    fade(gain, vol, 1.2)
     cur = { id, src, gain }
   } catch {
     /* sem som */
@@ -212,10 +221,12 @@ export function playMusic(id: TrackId, volume: number) {
 }
 
 export function setMusicVolume(volume: number) {
+  vol = volume
   if (cur) fade(cur.gain, volume, 0.15)
 }
 
 export function stopMusic() {
+  want = null
   if (!cur) return
   const { src, gain } = cur
   cur = null

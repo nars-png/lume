@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_TIMER, mergePomo } from '../store'
-import { renderTrack, TRACKS } from './focusMusic'
+import { joinEnds, renderTrack } from './focusMusic'
 import { autoNext, elapsedOf, nextPhase, parseDuration, phaseMs, progressOf } from './timer'
 
 const t = (p = {}) => ({ ...DEFAULT_TIMER, mode: 'pomodoro' as const, ...p })
@@ -45,7 +45,7 @@ describe('tela cheia', () => {
     expect(mergePomo({ autoStart: true }).autoBreak).toBe(true)
     expect(mergePomo({ autoStart: true, autoBreak: false }).autoBreak).toBe(false)
   })
-  it.each(TRACKS.map((x) => x.id))('música %s: audível, sem estouro e sem salto na emenda', (id) => {
+  it.each(['chuva', 'mar', 'marrom', 'piano', 'tigelas'] as const)('música %s: audível, sem estouro e sem salto na emenda', (id) => {
     for (const c of renderTrack(id).channels) {
       let peak = 0, sum = 0, step = 0
       for (let i = 0; i < c.length; i++) {
@@ -57,5 +57,12 @@ describe('tela cheia', () => {
       expect(Math.sqrt(sum / c.length)).toBeGreaterThan(0.03)
       expect(Math.abs(c[0] - c[c.length - 1])).toBeLessThanOrEqual(step)
     }
+  })
+  it('emenda o fim da gravação no começo', () => {
+    const raw = Float32Array.from({ length: 1000 }, (_, i) => i / 1000)
+    const out = joinEnds(raw, 100)
+    expect(out.length).toBe(900)
+    expect(out[0]).toBeCloseTo(raw[900]) // continua de onde o trecho (até 899) parou
+    expect(out[500]).toBe(raw[500])
   })
 })

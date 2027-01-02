@@ -6,11 +6,11 @@
   --ink: #f4efe6; --muted: rgba(244, 239, 230, 0.7); --line: rgba(244, 239, 230, 0.18);
   --card: rgba(244, 239, 230, 0.07); --soft: rgba(244, 239, 230, 0.12);
   position: fixed; inset: 0; z-index: 48; display: flex; flex-direction: column; overflow-y: auto; color: var(--ink);
-  background: linear-gradient(color-mix(in srgb, var(--base), #0d0c0a 42%), color-mix(in srgb, var(--base), #0d0c0a 66%));
+  background: linear-gradient(color-mix(in srgb, var(--base), #0d0c0a 18%), color-mix(in srgb, var(--base), #0d0c0a 52%));
 }
 .tf::before {
   content: ''; position: fixed; inset: 0; pointer-events: none; opacity: 0.55; transition: opacity 1.2s;
-  background: radial-gradient(ellipse 46% 52% at 50% 50%, color-mix(in srgb, var(--glow) 30%, transparent), transparent);
+  background: radial-gradient(ellipse 46% 52% at 50% 50%, color-mix(in srgb, color-mix(in srgb, var(--base), #fff 30%) 42%, transparent), transparent);
 }
 .tf.run::before { opacity: 1; animation: tf-breathe 7s ease-in-out infinite; }
 .tf.break { --glow: #9db6a8; }
@@ -38,7 +38,7 @@
 .tf-subject:empty { display: none; }
 .tf-subject .pk-btn { flex: 1 1 0; min-width: 0; max-width: 304px; background: var(--card); border-color: var(--line); color: var(--ink); }
 
-.tf-status { display: flex; align-items: center; gap: 9px; text-transform: uppercase; letter-spacing: 0.16em; font-size: 0.8rem; font-weight: 500; color: var(--glow); }
+.tf-status { display: flex; align-items: center; gap: 9px; text-transform: uppercase; letter-spacing: 0.16em; font-size: 0.8rem; font-weight: 500; color: color-mix(in srgb, var(--glow), #fff 30%); }
 .tf-status i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .tf-sub { color: var(--muted); font-size: 0.95rem; text-align: center; }
 .tf-clock {
